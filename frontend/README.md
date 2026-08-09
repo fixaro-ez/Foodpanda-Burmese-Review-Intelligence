@@ -53,10 +53,10 @@ See `AGENTS.md` in this directory for frontend-specific agent instructions.
 
 | Route | Description |
 |---|---|
-| `/dashboard` | KPI strip, sentiment trends, aspect radar, aspect breakdown, social engagement, top drivers |
+| `/dashboard` | KPI strip, sentiment trends, aspect radar, aspect breakdown, branch performance, top drivers |
 | `/entities` | Entity list with platform filter, brand mapping settings |
 | `/entities/[id]` | Entity detail (KPIs, aspect breakdown, recent reviews) |
-| `/analytics` | Overview (trends, aspects, engagement) + Benchmark tab |
+| `/analytics` | Overview plus brand and within-brand branch benchmarks |
 | `/chat` | Chat with Data (streaming AI, inline charts, pinning, export) |
 | `/mining` | Association rules + entity clusters |
 | `/scraping` | Scrape control center (wizard, active jobs, history) |
@@ -67,9 +67,9 @@ See `AGENTS.md` in this directory for frontend-specific agent instructions.
 ```
 src/components/
 ├── analytics/    # Brand mapping and benchmark panels
-├── charts/       # Recharts: sentiment trends, aspect bars, engagement, radar, donuts
+├── charts/       # Recharts: sentiment trends, aspect bars, radar, and mining plots
 ├── chat/         # AI chat workspace (streaming, inline viz, pinning)
-├── dashboard/    # KPI strip, aspect radar, top drivers, social engagement
+├── dashboard/    # KPI strip, aspect radar, top drivers, branch performance
 ├── etl/          # ETL health dialog
 ├── layout/       # Sidebar, header, filter bar, filter sync
 ├── mining/       # Association rules + entity clusters panels

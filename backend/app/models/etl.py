@@ -8,16 +8,16 @@ from pydantic import BaseModel
 class ETLRunRequest(BaseModel):
     reprocess: bool = False
     threshold: float = 0.5
-    target: Literal["contents", "feedbacks", "both"] = "both"
+    target: Literal["feedbacks"] = "feedbacks"
 
 
 class ETLCleanRequest(BaseModel):
-    collection: Literal["contents", "feedbacks", "both"] = "both"
+    collection: Literal["feedbacks"] = "feedbacks"
     reprocess: bool = False
 
 
 class ETLAbsaRequest(BaseModel):
-    pipeline: Literal["contents", "feedbacks", "both"] = "both"
+    pipeline: Literal["feedbacks"] = "feedbacks"
     reprocess: bool = False
     threshold: float = 0.5
 
@@ -29,9 +29,7 @@ class ETLRunResponse(BaseModel):
 
 
 class MongoDBStatus(BaseModel):
-    contents_raw: int
-    contents_cleaned: int
-    contents_absa: int
+    restaurant_metadata: int
     feedbacks_raw: int
     feedbacks_cleaned: int
     feedbacks_absa: int
@@ -39,7 +37,6 @@ class MongoDBStatus(BaseModel):
 
 class PostgreSQLStatus(BaseModel):
     dim_entities: int
-    fact_social_posts: int
     fact_review_absa_results: int
 
 

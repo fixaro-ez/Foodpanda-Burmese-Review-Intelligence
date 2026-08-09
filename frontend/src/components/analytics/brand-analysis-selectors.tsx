@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { myanmarLangProps } from "@/lib/myanmar"
+import { DATE_RANGE_PRESETS } from "@/lib/stores/filters"
 import type { Brand } from "@/lib/types"
 
 export function BrandSelect({
@@ -58,12 +59,12 @@ export function BranchSelector({
 }) {
   if (!brand) return null
   const allSelected =
-    brand.foodpanda_shops.length > 0 &&
-    selected.length === brand.foodpanda_shops.length
+    brand.branches.length > 0 &&
+    selected.length === brand.branches.length
   return (
     <fieldset className="space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <legend className="text-sm font-medium">Foodpanda branches</legend>
+        <legend className="text-sm font-medium">Branches</legend>
         <button
           type="button"
           className="text-xs font-medium text-primary hover:underline"
@@ -71,7 +72,7 @@ export function BranchSelector({
             onChange(
               allSelected
                 ? []
-                : brand.foodpanda_shops.map((shop) => shop.entity_id)
+                : brand.branches.map((shop) => shop.entity_id)
             )
           }
         >
@@ -79,7 +80,7 @@ export function BranchSelector({
         </button>
       </div>
       <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border bg-background p-2">
-        {brand.foodpanda_shops.map((shop) => (
+        {brand.branches.map((shop) => (
           <label
             key={shop.entity_id}
             className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
@@ -121,10 +122,11 @@ export function DaysSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="7">Last 7 days</SelectItem>
-          <SelectItem value="30">Last 30 days</SelectItem>
-          <SelectItem value="90">Last 90 days</SelectItem>
-          <SelectItem value="180">Last 180 days</SelectItem>
+          {DATE_RANGE_PRESETS.map((days) => (
+            <SelectItem key={days} value={String(days)}>
+              Last {days} days
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </label>

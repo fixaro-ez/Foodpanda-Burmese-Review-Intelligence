@@ -1,4 +1,4 @@
-import type { BenchmarkResponse } from "@/lib/types"
+import type { BrandBenchmarkResponse } from "@/lib/types"
 
 export type BenchmarkResponseState =
   | "empty"
@@ -7,10 +7,10 @@ export type BenchmarkResponseState =
   | "ready"
 
 export function benchmarkResponseState(
-  response: BenchmarkResponse | undefined
+  response: BrandBenchmarkResponse | undefined
 ): BenchmarkResponseState {
   if (!response || response.brands.length === 0) return "empty"
-  if (response.meta.eligible_brand_count === 0) return "insufficient"
-  if (response.meta.eligible_brand_count < 2) return "partial"
+  if (response.meta.eligible_count === 0) return "insufficient"
+  if (response.meta.eligible_count < 2) return "partial"
   return "ready"
 }

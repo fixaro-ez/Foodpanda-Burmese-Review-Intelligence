@@ -7,15 +7,14 @@ import type {
   EntitySentimentOverview,
   AspectBreakdown,
   SentimentTrendPoint,
-  FacebookEngagement,
   EntityDetail,
   EntityReviewPage,
   KpiResponse,
-  ReactionMix,
-  EngagementTrendPoint,
   DriverItem,
   FlaggedReview,
-  BenchmarkResponse,
+  BrandBenchmarkResponse,
+  BranchBenchmarkResponse,
+  BranchPerformanceResponse,
   Brand,
   EtlRunHistory,
   EtlHealthResponse,
@@ -64,15 +63,6 @@ export function useAspectBreakdown(
 /** GET /api/analytics/trends — daily sentiment trend points */
 export function useSentimentTrends() {
   return useApi<{ trends: SentimentTrendPoint[] }>("/api/analytics/trends")
-}
-
-/** GET /api/analytics/engagement — Facebook engagement per entity */
-export function useFacebookEngagement(entityId?: number | null, days?: number | null) {
-  const path = useMemo(
-    () => `/api/analytics/engagement${filterParams(entityId, days)}`,
-    [entityId, days]
-  )
-  return useApi<{ engagement: FacebookEngagement[] }>(path)
 }
 
 /** GET /api/analytics/entities/{entityId} — entity summary and aspects */
@@ -124,24 +114,6 @@ export function useKpis(entityId?: number | null, days: number = 30) {
   return useApi<KpiResponse>(path)
 }
 
-/** GET /api/analytics/engagement/reactions — Like/Love/Haha reaction mix + ratios */
-export function useReactionMix(entityId?: number | null, days?: number | null) {
-  const path = useMemo(
-    () => `/api/analytics/engagement/reactions${filterParams(entityId, days)}`,
-    [entityId, days]
-  )
-  return useApi<ReactionMix>(path)
-}
-
-/** GET /api/analytics/engagement/trends — daily engagement + reaction ratios */
-export function useEngagementTrends(entityId?: number | null, days: number = 30) {
-  const path = useMemo(
-    () => `/api/analytics/engagement/trends${filterParams(entityId, days)}`,
-    [entityId, days]
-  )
-  return useApi<{ trends: EngagementTrendPoint[] }>(path)
-}
-
 /** GET /api/analytics/drivers — neg-weighted aspect driver chips */
 export function useTopDrivers(
   entityId?: number | null,
@@ -186,8 +158,8 @@ export function useBrands() {
   return useApi<{ brands: Brand[]; total: number }>("/api/brands")
 }
 
-/** GET /api/analytics/benchmark — exact two-brand comparison. */
-export function useCompetitorBenchmark(
+/** Exact two-brand comparison with optional branch subsets. */
+export function useBrandBenchmark(
   brandAId: number | null,
   brandBId: number | null,
   brandABranchIds: number[],
@@ -201,8 +173,36 @@ export function useCompetitorBenchmark(
   appendIds(params, "brand_a_branch_ids", brandABranchIds)
   appendIds(params, "brand_b_branch_ids", brandBBranchIds)
   params.set("days", String(days))
-  const path = `/api/analytics/benchmark?${params}`
-  return useApi<BenchmarkResponse>(path, { skip: options?.skip })
+  const path = `/api/analytics/benchmarks/brands?${params}`
+  return useApi<BrandBenchmarkResponse>(path, { skip: options?.skip })
+}
+
+export function useBranchBenchmark(
+  brandId: number | null,
+  branchIds: number[],
+  days: number,
+  options?: { skip?: boolean }
+) {
+  const params = new URLSearchParams()
+  if (brandId != null) params.set("brand_id", String(brandId))
+  appendIds(params, "branch_ids", branchIds)
+  params.set("days", String(days))
+  return useApi<BranchBenchmarkResponse>(
+    `/api/analytics/benchmarks/branches?${params}`,
+    { skip: options?.skip }
+  )
+}
+
+export function useBranchPerformance(
+  entityId?: number | null,
+  days: number = 30,
+  limit: number = 5
+) {
+  const params = new URLSearchParams({ days: String(days), limit: String(limit) })
+  if (entityId != null) params.set("entity_id", String(entityId))
+  return useApi<BranchPerformanceResponse>(
+    `/api/analytics/branches/performance?${params}`
+  )
 }
 
 /** GET /api/etl/history — latest pipeline runs (topbar sync badge) */

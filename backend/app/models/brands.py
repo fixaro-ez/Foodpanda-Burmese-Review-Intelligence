@@ -3,17 +3,17 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, field_validator
 
 
-class BrandEntity(BaseModel):
+class BranchSummary(BaseModel):
     entity_id: int
     entity_name: str
-    platform: str
+    platform: str = "foodpanda"
+    platform_entity_key: str
 
 
 class Brand(BaseModel):
     brand_id: int
     brand_name: str
-    facebook_entity: BrandEntity
-    foodpanda_shops: list[BrandEntity]
+    branches: list[BranchSummary]
 
 
 class BrandListResponse(BaseModel):
@@ -23,8 +23,7 @@ class BrandListResponse(BaseModel):
 
 class BrandWrite(BaseModel):
     brand_name: str = Field(min_length=1, max_length=255)
-    facebook_entity_id: int = Field(gt=0)
-    foodpanda_entity_ids: list[int] = Field(min_length=1)
+    branch_entity_ids: list[int] = Field(min_length=1)
 
     @field_validator("brand_name")
     @classmethod
@@ -34,13 +33,14 @@ class BrandWrite(BaseModel):
             raise ValueError("Brand name is required.")
         return value
 
-    @field_validator("foodpanda_entity_ids")
+    @field_validator("branch_entity_ids")
     @classmethod
-    def unique_foodpanda_entities(cls, value: list[int]) -> list[int]:
-        unique = list(dict.fromkeys(value))
-        if any(entity_id <= 0 for entity_id in unique):
-            raise ValueError("Foodpanda entity IDs must be positive integers.")
-        return unique
+    def unique_branch_entities(cls, value: list[int]) -> list[int]:
+        if any(entity_id <= 0 for entity_id in value):
+            raise ValueError("Branch entity IDs must be positive integers.")
+        if len(value) != len(set(value)):
+            raise ValueError("Duplicate branch entity IDs are not allowed.")
+        return value
 
 
 class BrandCreate(BrandWrite):

@@ -9,15 +9,12 @@ from ..models.analytics import (
     AspectBreakdown,
     DailyVolume,
     DriverItem,
-    EngagementTrendPoint,
     EntityAspectItem,
     EntityReview,
     EntityReviewPageResponse,
     EntitySentimentOverview,
-    FacebookEngagement,
     FlaggedReview,
     KpiResponse,
-    ReactionMix,
     SentimentOverview,
     SentimentTrendPoint,
 )
@@ -41,21 +38,6 @@ def _review_filters(
         params.append(days)
         clauses.append(
             f"{alias}feedback_timestamp >= CURRENT_DATE - (${len(params)} * INTERVAL '1 day')"
-        )
-    return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
-
-
-def _post_filters(entity_id: int | None, days: int | None) -> tuple[str, list]:
-    """Same as _review_filters but for fact_social_posts (post_timestamp)."""
-    clauses: list[str] = []
-    params: list = []
-    if entity_id is not None:
-        params.append(entity_id)
-        clauses.append(f"entity_id = ${len(params)}")
-    if days is not None:
-        params.append(days)
-        clauses.append(
-            f"post_timestamp >= CURRENT_DATE - (${len(params)} * INTERVAL '1 day')"
         )
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
@@ -123,16 +105,8 @@ async def get_entity_sentiment_overviews() -> list[EntitySentimentOverview]:
             "      / NULLIF(COUNT(*) FILTER (WHERE sentiment_label IS NOT NULL), 0), 4) AS negative_ratio, "
             "    ROUND(AVG(confidence_score) FILTER (WHERE sentiment_label IS NOT NULL), 4) AS avg_confidence "
             "  FROM ranked_reviews WHERE review_rank = 1 GROUP BY entity_id"
-            "), post_stats AS ("
-            "  SELECT entity_id, COUNT(*)::int AS total_posts, "
-            "    SUM(total_reactions)::bigint AS total_reactions, "
-            "    SUM(shares_count)::bigint AS total_shares, "
-            "    SUM(comments_count)::bigint AS total_comments "
-            "  FROM fact_social_posts GROUP BY entity_id"
             ") "
             "SELECT de.entity_id, de.entity_name, de.platform, "
-            "  COALESCE(ps.total_posts, 0)::int AS total_posts, "
-            "  ps.total_reactions, ps.total_shares, ps.total_comments, "
             "  COALESCE(rs.total_reviews, 0)::int AS total_reviews, "
             "  COALESCE(rs.positive_count, 0)::int AS positive_count, "
             "  COALESCE(rs.negative_count, 0)::int AS negative_count, "
@@ -140,8 +114,8 @@ async def get_entity_sentiment_overviews() -> list[EntitySentimentOverview]:
             "  rs.positive_ratio, rs.negative_ratio, rs.avg_confidence "
             "FROM dim_entities de "
             "LEFT JOIN review_stats rs ON rs.entity_id = de.entity_id "
-            "LEFT JOIN post_stats ps ON ps.entity_id = de.entity_id "
-            "ORDER BY GREATEST(COALESCE(rs.total_reviews, 0), COALESCE(ps.total_posts, 0)) DESC, "
+            "WHERE de.platform = 'foodpanda' "
+            "ORDER BY COALESCE(rs.total_reviews, 0) DESC, "
             "  de.entity_name"
         )
     return [
@@ -149,10 +123,6 @@ async def get_entity_sentiment_overviews() -> list[EntitySentimentOverview]:
             entity_id=r["entity_id"],
             entity_name=r["entity_name"],
             platform=r["platform"],
-            total_posts=r["total_posts"] or 0,
-            total_reactions=r["total_reactions"],
-            total_shares=r["total_shares"],
-            total_comments=r["total_comments"],
             total_reviews=r["total_reviews"] or 0,
             positive_count=r["positive_count"] or 0,
             negative_count=r["negative_count"] or 0,
@@ -253,57 +223,6 @@ async def get_sentiment_trends(
             negative_count=r["negative_count"],
             neutral_count=r["neutral_count"],
             positive_ratio=float(r["positive_ratio"] or 0),
-        )
-        for r in rows
-    ]
-
-
-async def get_facebook_engagement(
-    entity_id: int | None = None, days: int | None = None
-) -> list[FacebookEngagement]:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        if entity_id is None and days is None:
-            rows = await conn.fetch(
-                "SELECT * FROM v_facebook_engagement ORDER BY total_reactions DESC NULLS LAST"
-            )
-        else:
-            clauses: list[str] = []
-            params: list = []
-            if entity_id is not None:
-                params.append(entity_id)
-                clauses.append(f"p.entity_id = ${len(params)}")
-            if days is not None:
-                params.append(days)
-                clauses.append(
-                    f"p.post_timestamp >= CURRENT_DATE - (${len(params)} * INTERVAL '1 day')"
-                )
-            where = " WHERE " + " AND ".join(clauses) if clauses else ""
-            rows = await conn.fetch(
-                "SELECT de.entity_id, de.entity_name, "
-                "  COUNT(p.post_id)::int AS total_posts, "
-                "  SUM(p.total_reactions)::bigint AS total_reactions, "
-                "  SUM(p.shares_count)::bigint AS total_shares, "
-                "  SUM(p.comments_count)::bigint AS total_comments, "
-                "  ROUND(AVG(p.positivity_ratio) FILTER (WHERE p.like_count IS NOT NULL), 4) AS avg_positivity_ratio, "
-                "  ROUND(AVG(p.negativity_ratio) FILTER (WHERE p.like_count IS NOT NULL), 4) AS avg_negativity_ratio "
-                "FROM fact_social_posts p "
-                "JOIN dim_entities de ON de.entity_id = p.entity_id"
-                f"{where} "
-                "GROUP BY de.entity_id, de.entity_name "
-                "ORDER BY total_reactions DESC NULLS LAST",
-                *params,
-            )
-    return [
-        FacebookEngagement(
-            entity_id=r["entity_id"],
-            entity_name=r["entity_name"],
-            total_posts=r["total_posts"] or 0,
-            total_reactions=r["total_reactions"],
-            total_shares=r["total_shares"],
-            total_comments=r["total_comments"],
-            avg_positivity_ratio=float(r["avg_positivity_ratio"]) if r["avg_positivity_ratio"] else None,
-            avg_negativity_ratio=float(r["avg_negativity_ratio"]) if r["avg_negativity_ratio"] else None,
         )
         for r in rows
     ]
@@ -578,90 +497,6 @@ async def get_kpis(entity_id: int | None = None, days: int = 30) -> KpiResponse:
         hangry_index=hangry_cur,
         hangry_delta=hangry_delta,
     )
-
-
-# ---------- Social engagement (Facebook reactions) ----------
-
-
-async def get_reaction_mix(
-    entity_id: int | None = None, days: int | None = None
-) -> ReactionMix:
-    where, params = _post_filters(entity_id, days)
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT "
-            "  COALESCE(SUM(like_count), 0)::bigint AS like, "
-            "  COALESCE(SUM(love_count), 0)::bigint AS love, "
-            "  COALESCE(SUM(care_count), 0)::bigint AS care, "
-            "  COALESCE(SUM(haha_count), 0)::bigint AS haha, "
-            "  COALESCE(SUM(wow_count), 0)::bigint AS wow, "
-            "  COALESCE(SUM(sad_count), 0)::bigint AS sad, "
-            "  COALESCE(SUM(angry_count), 0)::bigint AS angry, "
-            "  COUNT(*)::int AS total_posts, "
-            "  COUNT(*) FILTER (WHERE like_count IS NULL OR total_reactions IS NULL)::int AS incomplete_posts, "
-            "  ROUND(AVG(positivity_ratio) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL), 4) AS positivity_ratio, "
-            "  ROUND(AVG(negativity_ratio) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL), 4) AS negativity_ratio, "
-            "  ROUND((SUM(haha_count) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL))::NUMERIC "
-            "    / NULLIF(SUM(total_reactions) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL), 0), 4) AS haha_ratio "
-            f"FROM fact_social_posts{where}",
-            *params,
-        )
-    return ReactionMix(
-        like=row["like"] or 0,
-        love=row["love"] or 0,
-        care=row["care"] or 0,
-        haha=row["haha"] or 0,
-        wow=row["wow"] or 0,
-        sad=row["sad"] or 0,
-        angry=row["angry"] or 0,
-        total_posts=row["total_posts"] or 0,
-        incomplete_posts=row["incomplete_posts"] or 0,
-        positivity_ratio=(
-            float(row["positivity_ratio"]) if row["positivity_ratio"] is not None else None
-        ),
-        negativity_ratio=(
-            float(row["negativity_ratio"]) if row["negativity_ratio"] is not None else None
-        ),
-        haha_ratio=float(row["haha_ratio"]) if row["haha_ratio"] is not None else None,
-    )
-
-
-async def get_engagement_trends(
-    entity_id: int | None = None, days: int = 30
-) -> list[EngagementTrendPoint]:
-    where, params = _post_filters(entity_id, days)
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT DATE(post_timestamp) AS d, "
-            "  SUM(total_reactions)::bigint AS total_reactions, "
-            "  SUM(shares_count)::bigint AS total_shares, "
-            "  SUM(comments_count)::bigint AS total_comments, "
-            "  ROUND(AVG(positivity_ratio) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL), 4) AS positivity_ratio, "
-            "  ROUND(AVG(negativity_ratio) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL), 4) AS negativity_ratio, "
-            "  ROUND((SUM(haha_count) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL))::NUMERIC "
-            "    / NULLIF(SUM(total_reactions) FILTER (WHERE like_count IS NOT NULL AND total_reactions IS NOT NULL), 0), 4) AS haha_ratio "
-            f"FROM fact_social_posts{where} "
-            "GROUP BY d ORDER BY d",
-            *params,
-        )
-    return [
-        EngagementTrendPoint(
-            date=str(r["d"]),
-            total_reactions=r["total_reactions"],
-            total_shares=r["total_shares"],
-            total_comments=r["total_comments"],
-            positivity_ratio=(
-                float(r["positivity_ratio"]) if r["positivity_ratio"] is not None else None
-            ),
-            negativity_ratio=(
-                float(r["negativity_ratio"]) if r["negativity_ratio"] is not None else None
-            ),
-            haha_ratio=float(r["haha_ratio"]) if r["haha_ratio"] is not None else None,
-        )
-        for r in rows
-    ]
 
 
 # ---------- Top drivers & flagged reviews ----------

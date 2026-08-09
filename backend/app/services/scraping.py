@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 import json
@@ -7,11 +7,9 @@ import re
 import sys
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
@@ -20,15 +18,10 @@ from ..config import settings
 from ..database import get_pool
 from ..models.scraping import (
     _validate_foodpanda_url,
-    CookieStatus,
-    SavedScrapeEntity,
-    SavedScrapeEntityWrite,
     ScrapeDetectResponse,
     ScrapeReadiness,
     ScrapeRunHistory,
     ScrapeRunStatus,
-    ScrapeSchedule,
-    ScrapeScheduleWrite,
 )
 
 # ---------------------------------------------------------------------------
@@ -41,12 +34,10 @@ if str(SRC_DIR) not in sys.path:
 
 MONGO_URI = settings.MONGO_URI
 DB_NAME = "feedback_analytics"
-COOKIE_PATH = REPO_ROOT / "cookies.json"
 logger = logging.getLogger(__name__)
 _active_scrape_tasks: set[asyncio.Task[None]] = set()
 _scrape_tasks_by_run_id: dict[str, asyncio.Task[None]] = {}
 _cancel_requests: set[str] = set()
-_scheduler_task: asyncio.Task[None] | None = None
 
 
 class ScrapePreflightError(RuntimeError):
@@ -77,48 +68,32 @@ def detect_scrape_target(url: str) -> ScrapeDetectResponse:
             source=None,
             entity_name=None,
             supported=False,
-            message="Enter a complete Facebook or Foodpanda URL.",
+            message="Enter a complete Foodpanda restaurant URL.",
         )
 
-    source: str | None = None
-    if hostname == "facebook.com" or hostname.endswith(".facebook.com"):
-        source = "facebook"
-    elif "foodpanda." in hostname:
-        source = "foodpanda"
-    if source is None:
+    if "foodpanda." not in hostname:
         return ScrapeDetectResponse(
             source=None,
             entity_name=None,
             supported=False,
-            message="Only Facebook and Foodpanda URLs are supported.",
+            message="Only Foodpanda restaurant URLs are supported.",
         )
-    if source == "foodpanda":
-        try:
-            _validate_foodpanda_url(raw)
-        except ValueError as exc:
-            return ScrapeDetectResponse(
-                source="foodpanda",
-                entity_name=None,
-                supported=False,
-                message=str(exc),
-            )
+    source = "foodpanda"
+    try:
+        _validate_foodpanda_url(raw)
+    except ValueError as exc:
+        return ScrapeDetectResponse(
+            source="foodpanda", entity_name=None, supported=False, message=str(exc)
+        )
 
     segments = [part for part in path.split("/") if part]
     ignored = {
-        "pages",
-        "posts",
-        "photos",
-        "videos",
-        "reel",
         "restaurant",
         "restaurants",
     }
     candidates = [part for part in segments if part.casefold() not in ignored]
-    slug = candidates[-1] if source == "foodpanda" and candidates else (
-        candidates[0] if candidates else ""
-    )
-    if source != "foodpanda":
-        slug = re.sub(r"^[a-z0-9]{5,12}-", "", slug, flags=re.IGNORECASE)
+    slug = candidates[-1] if candidates else ""
+    slug = re.sub(r"^[a-z0-9]{4}-", "", slug, flags=re.IGNORECASE)
     suggestion = re.sub(r"[-_.]+", " ", slug).strip()
     if suggestion and not any("\u1000" <= char <= "\u109f" for char in suggestion):
         suggestion = " ".join(word.capitalize() for word in suggestion.split())
@@ -185,19 +160,6 @@ def _normalize_stored_error(
     if status != "failed":
         return error
 
-    if stats and stats.get("source") == "facebook":
-        raw_url = str(stats.get("url") or "").strip()
-        try:
-            decoded_path = unquote(urlparse(raw_url).path)
-        except ValueError:
-            decoded_path = ""
-        if raw_url and any(character.isspace() for character in decoded_path):
-            return (
-                f"Invalid Facebook page URL: {raw_url}. Facebook page usernames "
-                "cannot contain spaces. Use the exact page address, such as "
-                "https://www.facebook.com/LotteriaMyanmar."
-            )
-
     message = (error or "").strip()
     if not message:
         return (
@@ -215,7 +177,7 @@ def _normalize_stored_error(
     return message
 
 
-async def get_scrape_readiness(source: str) -> ScrapeReadiness:
+async def get_scrape_readiness(source: str = "foodpanda") -> ScrapeReadiness:
     """Check local prerequisites without creating a failed run record."""
     try:
         client = await asyncio.to_thread(_get_mongo_client)
@@ -224,16 +186,9 @@ async def get_scrape_readiness(source: str) -> ScrapeReadiness:
     except PyMongoError:
         mongodb_ready = False
 
-    cookies_ready: bool | None = None
-    cookie_message = ""
-    if source == "facebook":
-        cookie_status = check_facebook_cookies()
-        cookies_ready = cookie_status.valid
-        cookie_message = cookie_status.message
-
-    required_model_dirs = ["stage1_xlm_roberta_base"]
-    if source == "foodpanda":
-        required_model_dirs.append("stage2_xlm_roberta_base")
+    if source != "foodpanda":
+        raise ValueError("Only Foodpanda scraping is supported.")
+    required_model_dirs = ["stage1_xlm_roberta_base", "stage2_xlm_roberta_base"]
     required_model_files = ("config.json", "model.safetensors", "tokenizer.json")
     models_ready = all(
         all(
@@ -261,14 +216,12 @@ async def get_scrape_readiness(source: str) -> ScrapeReadiness:
     else:
         pipeline_message = "Cleaning, ABSA, and PostgreSQL export are ready."
 
-    ready = mongodb_ready and cookies_ready is not False
+    ready = mongodb_ready
     if not mongodb_ready:
         message = (
             "MongoDB is not reachable. Run 'docker-compose up -d' from the "
             "repository root and wait for the mongodb_staging container."
         )
-    elif cookies_ready is False:
-        message = cookie_message
     else:
         message = "Scraper prerequisites are ready."
 
@@ -276,7 +229,6 @@ async def get_scrape_readiness(source: str) -> ScrapeReadiness:
         source=source,
         ready=ready,
         mongodb_ready=mongodb_ready,
-        cookies_ready=cookies_ready,
         pipeline_ready=pipeline_ready,
         postgres_ready=postgres_ready,
         models_ready=models_ready,
@@ -313,9 +265,7 @@ async def _create_run(
     user_id: str | None,
     meta: dict | None = None,
     *,
-    saved_entity_id: str | None = None,
     run_full_pipeline: bool = True,
-    trigger_kind: str = "manual",
 ) -> str:
     """Insert a new run record and return its UUID as a string."""
     await _ensure_table()
@@ -341,12 +291,12 @@ async def _create_run(
                         " 'queued', 'queued', 0, $7, $8)",
                         run_id,
                         user_id,
-                        saved_entity_id,
+                        None,
                         meta["source"],
                         meta["url"],
                         meta["entity_name"],
                         run_full_pipeline,
-                        trigger_kind,
+                        "manual",
                     )
                 except Exception as exc:
                     if getattr(exc, "sqlstate", None) == "23505":
@@ -437,17 +387,6 @@ async def _finish_run(
                 "cancelled" if status == "cancelled" else status,
                 json.dumps(stats) if stats else None,
             )
-            await conn.execute(
-                "UPDATE scrape_entities se SET last_scraped_at = NOW(), "
-                "last_scrape_status = $2::text, last_scrape_error = $3::text, updated_at = NOW() "
-                "FROM scrape_runs sr "
-                "WHERE sr.run_id::text = $1 AND sr.entity_id = se.id",
-                run_id,
-                status,
-                error,
-            )
-
-
 async def _wait_for_etl_run(
     run_id: str,
     timeout_seconds: float = 900,
@@ -478,86 +417,13 @@ async def _wait_for_etl_run(
             )
         await asyncio.sleep(1)
 
-
-# ---------------------------------------------------------------------------
-# Facebook scrape (async — called directly, NOT via CLI wrapper)
-# ---------------------------------------------------------------------------
-
-async def _run_facebook_async(
-    url: str, entity_name: str, max_posts: int, headless: bool
-) -> dict[str, Any]:
-    """
-    Run the async Facebook scraper directly.
-    We import the lower-level function and manage the DB connection ourselves.
-    """
-    from burmese_absa.scraping.facebook import run_facebook_page_scrape
-
-    client = _get_mongo_client(timeout_ms=5000)
-    db = client[DB_NAME]
-    try:
-        results = await run_facebook_page_scrape(
-            db=db,
-            page_url=url,
-            entity_name=entity_name,
-            max_posts=max_posts,
-            cookie_path=str(COOKIE_PATH),
-            headless=headless,
-        )
-        report_path = COOKIE_PATH.parent / "facebook_run_report.json"
-        report: dict[str, Any] = {}
-        try:
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            pass
-        discovered = int(report.get("discovered_posts", len(results)) or 0)
-        errors = report.get("errors") if isinstance(report.get("errors"), list) else []
-        mongo_stats = report.get("mongo") if isinstance(report.get("mongo"), dict) else {}
-        return {
-            "posts_requested": max_posts,
-            "posts_discovered": discovered,
-            "posts_scraped": len(results),
-            "posts_failed": len(errors),
-            "mongo_inserted": int(mongo_stats.get("inserted", 0) or 0),
-            "mongo_updated": int(mongo_stats.get("modified", 0) or 0),
-        }
-    finally:
-        client.close()
-
-
-def _run_facebook_worker(
-    url: str, entity_name: str, max_posts: int, headless: bool
-) -> dict[str, Any]:
-    """
-    Run Playwright on its own subprocess-capable event loop.
-
-    Uvicorn's Windows reload process uses a selector loop, which cannot create
-    subprocesses and makes async Playwright fail with a blank
-    NotImplementedError. A dedicated ProactorEventLoop supports subprocesses
-    without changing the API server's running loop.
-    """
-    if sys.platform == "win32":
-        loop = asyncio.ProactorEventLoop()
-    else:
-        loop = asyncio.new_event_loop()
-
-    asyncio.set_event_loop(loop)
-    try:
-        return loop.run_until_complete(
-            _run_facebook_async(url, entity_name, max_posts, headless)
-        )
-    finally:
-        try:
-            loop.run_until_complete(loop.shutdown_asyncgens())
-        finally:
-            asyncio.set_event_loop(None)
-            loop.close()
-
-
 # ---------------------------------------------------------------------------
 # Foodpanda scrape (sync Playwright, wrapped in a thread)
 # ---------------------------------------------------------------------------
 
-def _run_foodpanda_sync(url: str, entity_name: str, headless: bool) -> dict[str, Any]:
+def _run_foodpanda_sync(
+    url: str, entity_name: str, max_reviews: int, headless: bool
+) -> dict[str, Any]:
     """Sync Foodpanda scrape — runs inside asyncio.to_thread."""
     from playwright.sync_api import sync_playwright
     from burmese_absa.scraping.foodpanda import (
@@ -579,7 +445,9 @@ def _run_foodpanda_sync(url: str, entity_name: str, headless: bool) -> dict[str,
     db = client[DB_NAME]
     try:
         try:
-            content = scrape_foodpanda_reviews_api(url, entity_name)
+            content = scrape_foodpanda_reviews_api(
+                url, entity_name, max_reviews=max_reviews
+            )
         except Exception as api_exc:
             logger.warning(
                 "Foodpanda reviews API failed for %s; using browser fallback: %s",
@@ -599,7 +467,8 @@ def _run_foodpanda_sync(url: str, entity_name: str, headless: bool) -> dict[str,
                 )
                 try:
                     content = scrape_foodpanda_reviews(
-                        context.new_page(), url, entity_name
+                        context.new_page(), url, entity_name,
+                        max_reviews=max_reviews,
                     )
                 finally:
                     context.close()
@@ -609,7 +478,7 @@ def _run_foodpanda_sync(url: str, entity_name: str, headless: bool) -> dict[str,
         mongo_stats = save_session_data_to_mongo(db)
         return {
             "reviews_scraped": len(content.get("feedbacks", [])),
-            "contents_scraped": 1,
+            "restaurant_metadata_scraped": 1,
             **mongo_stats,
         }
     finally:
@@ -625,17 +494,17 @@ async def start_scrape(
     source: str,
     url: str,
     entity_name: str,
-    max_posts: int,
+    max_reviews: int,
     headless: bool,
     user_id: str | None = None,
     run_full_pipeline: bool = True,
-    saved_entity_id: str | None = None,
-    trigger_kind: str = "manual",
 ) -> str:
     """
     Start a scrape job in the background. Returns run_id immediately.
     Follows the same fire-and-forget pattern as ETL services.
     """
+    if source != "foodpanda":
+        raise ValueError("Only Foodpanda scraping is supported.")
     readiness = await get_scrape_readiness(source)
     if not readiness.ready:
         raise ScrapePreflightError(readiness.message)
@@ -645,14 +514,19 @@ async def start_scrape(
             or "Cleaning, ABSA, and PostgreSQL export are unavailable."
         )
 
-    meta = {"source": source, "url": url, "entity_name": entity_name}
+    meta = {
+        "source": source,
+        "url": url,
+        "entity_name": entity_name,
+        "max_reviews": max_reviews,
+        "headless": headless,
+        "run_full_pipeline": run_full_pipeline,
+    }
     run_id = await _create_run(
         run_type=f"scrape_{source}",
         user_id=user_id,
         meta=meta,
-        saved_entity_id=saved_entity_id,
         run_full_pipeline=run_full_pipeline,
-        trigger_kind=trigger_kind,
     )
     managed = user_id is not None
 
@@ -668,20 +542,9 @@ async def start_scrape(
                     phase="scraping",
                     progress_percent=10,
                 )
-            if source == "facebook":
-                scrape_stats = await asyncio.to_thread(
-                    _run_facebook_worker,
-                    url,
-                    entity_name,
-                    max_posts,
-                    headless,
-                )
-            elif source == "foodpanda":
-                scrape_stats = await asyncio.to_thread(
-                    _run_foodpanda_sync, url, entity_name, headless
-                )
-            else:
-                raise ValueError(f"Unknown source: {source}")
+            scrape_stats = await asyncio.to_thread(
+                _run_foodpanda_sync, url, entity_name, max_reviews, headless
+            )
             stats.update(scrape_stats)
             if run_id in _cancel_requests:
                 raise ScrapeCancelled("Cancellation requested")
@@ -710,7 +573,7 @@ async def start_scrape(
                     reprocess=False,
                     threshold=0.5,
                     user_id=user_id,
-                    target="contents" if source == "facebook" else "feedbacks",
+                    target="feedbacks",
                 )
                 stats["etl_run_id"] = etl_run_id
                 await _wait_for_etl_run(
@@ -724,13 +587,6 @@ async def start_scrape(
             elapsed = time.time() - start
             stats["duration"] = round(elapsed, 2)
             terminal_status = "completed"
-            if source == "facebook" and stats.get("posts_scraped", 0) < max_posts:
-                terminal_status = "partial"
-                stats["warning"] = (
-                    f"Requested {max_posts} posts, discovered "
-                    f"{stats.get('posts_discovered', 0)}, and saved "
-                    f"{stats.get('posts_scraped', 0)}."
-                )
             if run_id in _cancel_requests:
                 raise ScrapeCancelled("Cancellation requested")
             await _finish_run(run_id, terminal_status, stats=stats)
@@ -777,7 +633,7 @@ async def get_scrape_status(
             "SELECT er.run_id::text, er.run_type, er.status, "
             "  er.started_at::text, er.completed_at::text, er.duration_seconds, "
             "  er.stats, er.error, sr.phase, sr.progress_percent, "
-            "  sr.cancellation_requested, sr.entity_id::text AS saved_entity_id "
+            "  sr.cancellation_requested "
             "FROM etl_runs er LEFT JOIN scrape_runs sr ON sr.run_id = er.run_id "
             "WHERE er.run_id::text = $1 AND "
             "($2::uuid IS NULL OR er.triggered_by = $2::uuid OR er.triggered_by IS NULL)",
@@ -808,7 +664,6 @@ async def get_scrape_status(
             else (stats or {}).get("progress_percent")
         ),
         cancellation_requested=bool(row["cancellation_requested"]),
-        saved_entity_id=row["saved_entity_id"],
     )
 
 
@@ -819,13 +674,16 @@ async def get_scrape_history(
     pool = await get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT run_id::text, run_type, status, "
-            "  started_at::text, completed_at::text, duration_seconds, "
-            "  stats, error "
-            "FROM etl_runs "
-            "WHERE run_type LIKE 'scrape_%' AND "
-            "($2::uuid IS NULL OR triggered_by = $2::uuid OR triggered_by IS NULL) "
-            "ORDER BY started_at DESC LIMIT $1",
+            "SELECT er.run_id::text, er.run_type, er.status, "
+            "  er.started_at::text, er.completed_at::text, er.duration_seconds, "
+            "  er.stats, er.error, "
+            "  (er.status IN ('completed', 'partial', 'failed', 'cancelled')) AS removable "
+            "FROM etl_runs er "
+            "LEFT JOIN scrape_runs sr ON sr.run_id = er.run_id "
+            "WHERE (er.run_type = 'scrape_foodpanda' "
+            "       OR er.stats ->> 'source' = 'foodpanda') AND "
+            "($2::uuid IS NULL OR COALESCE(sr.created_by, er.triggered_by) = $2::uuid) "
+            "ORDER BY er.started_at DESC LIMIT $1",
             limit,
             user_id,
         )
@@ -844,264 +702,38 @@ async def get_scrape_history(
                 error=_normalize_stored_error(
                     row["status"], row["error"], stats
                 ),
+                removable=bool(row["removable"]),
             )
         )
     return history
 
 
-async def list_saved_entities(user_id: str) -> list[SavedScrapeEntity]:
+async def delete_scrape_history_run(run_id: str, user_id: str) -> bool:
+    """Remove one owned terminal audit row without touching scraped review data."""
     pool = await get_pool()
     async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT id::text, dim_entity_id, source, source_url, display_name, "
-            "max_posts, headless, auto_pipeline, created_at::text, updated_at::text, "
-            "last_scraped_at::text, last_scrape_status, last_scrape_error "
-            "FROM scrape_entities WHERE created_by = $1::uuid "
-            "ORDER BY display_name, source",
-            user_id,
-        )
-    return [SavedScrapeEntity(**dict(row)) for row in rows]
-
-
-async def create_saved_entity(
-    body: SavedScrapeEntityWrite, user_id: str
-) -> SavedScrapeEntity:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        try:
+        async with conn.transaction():
             row = await conn.fetchrow(
-                "INSERT INTO scrape_entities "
-                "(created_by, dim_entity_id, source, source_url, display_name, "
-                " max_posts, headless, auto_pipeline) "
-                "VALUES ($1::uuid, COALESCE($2, ("
-                "  SELECT entity_id FROM dim_entities "
-                "  WHERE LOWER(entity_name) = LOWER($5) AND platform = $3 LIMIT 1"
-                ")), $3, $4, $5, $6, $7, $8) "
-                "RETURNING id::text, dim_entity_id, source, source_url, display_name, "
-                "max_posts, headless, auto_pipeline, created_at::text, updated_at::text, "
-                "last_scraped_at::text, last_scrape_status, last_scrape_error",
+                "SELECT er.status FROM etl_runs er "
+                "LEFT JOIN scrape_runs sr ON sr.run_id = er.run_id "
+                "WHERE er.run_id::text = $1 "
+                "AND COALESCE(sr.created_by, er.triggered_by) = $2::uuid "
+                "FOR UPDATE OF er",
+                run_id,
                 user_id,
-                body.dim_entity_id,
-                body.source,
-                body.source_url,
-                body.display_name,
-                body.max_posts,
-                body.headless,
-                body.auto_pipeline,
             )
-        except Exception as exc:
-            if getattr(exc, "sqlstate", None) == "23505":
+            if row is None:
+                return False
+            if row["status"] not in {
+                "completed", "partial", "failed", "cancelled"
+            }:
                 raise ScrapeConflictError(
-                    "This URL is already saved. Edit the existing target instead."
-                ) from exc
-            raise
-    return SavedScrapeEntity(**dict(row))
-
-
-async def update_saved_entity(
-    entity_id: str, body: SavedScrapeEntityWrite, user_id: str
-) -> SavedScrapeEntity:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "UPDATE scrape_entities SET dim_entity_id = COALESCE($3, ("
-            "  SELECT entity_id FROM dim_entities "
-            "  WHERE LOWER(entity_name) = LOWER($6) AND platform = $4 LIMIT 1"
-            ")), source = $4, "
-            "source_url = $5, display_name = $6, max_posts = $7, "
-            "headless = $8, auto_pipeline = $9, updated_at = NOW() "
-            "WHERE id::text = $1 AND created_by = $2::uuid "
-            "RETURNING id::text, dim_entity_id, source, source_url, display_name, "
-            "max_posts, headless, auto_pipeline, created_at::text, updated_at::text, "
-            "last_scraped_at::text, last_scrape_status, last_scrape_error",
-            entity_id,
-            user_id,
-            body.dim_entity_id,
-            body.source,
-            body.source_url,
-            body.display_name,
-            body.max_posts,
-            body.headless,
-            body.auto_pipeline,
-        )
-    if row is None:
-        raise ScrapeNotFoundError("Saved scrape target not found")
-    return SavedScrapeEntity(**dict(row))
-
-
-async def delete_saved_entity(entity_id: str, user_id: str) -> bool:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        result = await conn.execute(
-            "DELETE FROM scrape_entities "
-            "WHERE id::text = $1 AND created_by = $2::uuid",
-            entity_id,
-            user_id,
-        )
-    return result.endswith("1")
-
-
-async def run_saved_entity(entity_id: str, user_id: str) -> str:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT id::text, source, source_url, display_name, max_posts, "
-            "headless, auto_pipeline FROM scrape_entities "
-            "WHERE id::text = $1 AND created_by = $2::uuid",
-            entity_id,
-            user_id,
-        )
-    if row is None:
-        raise ScrapeNotFoundError("Saved scrape target not found")
-    return await start_scrape(
-        source=row["source"],
-        url=row["source_url"],
-        entity_name=row["display_name"],
-        max_posts=row["max_posts"],
-        headless=row["headless"],
-        user_id=user_id,
-        run_full_pipeline=row["auto_pipeline"],
-        saved_entity_id=row["id"],
-        trigger_kind="saved_entity",
-    )
-
-
-def _expand_cron_field(
-    field: str, minimum: int, maximum: int, *, sunday_alias: bool = False
-) -> set[int]:
-    values: set[int] = set()
-    for item in field.split(","):
-        base, separator, step_text = item.partition("/")
-        step = int(step_text) if separator else 1
-        if step < 1:
-            raise ValueError("cron steps must be positive")
-        if base == "*":
-            start, end = minimum, maximum
-        elif "-" in base:
-            start_text, end_text = base.split("-", 1)
-            start, end = int(start_text), int(end_text)
-        else:
-            start = end = int(base)
-        if not (minimum <= start <= maximum and minimum <= end <= maximum):
-            raise ValueError("cron field is outside its allowed range")
-        if end < start:
-            raise ValueError("cron ranges cannot wrap")
-        values.update(range(start, end + 1, step))
-    if sunday_alias:
-        return {0 if value == 7 else value for value in values}
-    return values
-
-
-def next_cron_time(
-    expression: str,
-    timezone_name: str,
-    base: datetime | None = None,
-) -> datetime:
-    """Calculate the next standard five-field cron occurrence."""
-    fields = expression.split()
-    if len(fields) != 5:
-        raise ValueError("cron expression must have five fields")
-    try:
-        zone = ZoneInfo(timezone_name)
-    except ZoneInfoNotFoundError as exc:
-        raise ValueError(f"Unknown timezone: {timezone_name}") from exc
-    minute_values = _expand_cron_field(fields[0], 0, 59)
-    hour_values = _expand_cron_field(fields[1], 0, 23)
-    day_values = _expand_cron_field(fields[2], 1, 31)
-    month_values = _expand_cron_field(fields[3], 1, 12)
-    weekday_values = _expand_cron_field(fields[4], 0, 7, sunday_alias=True)
-    day_is_wildcard = fields[2] == "*"
-    weekday_is_wildcard = fields[4] == "*"
-
-    current = (base or datetime.now(timezone.utc)).astimezone(zone)
-    candidate = current.replace(second=0, microsecond=0) + timedelta(minutes=1)
-    for _ in range(527_040):
-        cron_weekday = (candidate.weekday() + 1) % 7
-        day_match = candidate.day in day_values
-        weekday_match = cron_weekday in weekday_values
-        if day_is_wildcard:
-            calendar_match = weekday_match
-        elif weekday_is_wildcard:
-            calendar_match = day_match
-        else:
-            calendar_match = day_match or weekday_match
-        if (
-            candidate.minute in minute_values
-            and candidate.hour in hour_values
-            and candidate.month in month_values
-            and calendar_match
-        ):
-            return candidate.astimezone(timezone.utc)
-        candidate += timedelta(minutes=1)
-    raise ValueError("cron expression produced no run within the next year")
-
-
-def _schedule_from_row(row: Any) -> ScrapeSchedule:
-    return ScrapeSchedule(**dict(row))
-
-
-async def list_schedules(user_id: str) -> list[ScrapeSchedule]:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT ss.id::text, ss.entity_id::text, ss.cron_expression, "
-            "ss.timezone, ss.active, ss.created_at::text, ss.updated_at::text, "
-            "ss.next_run::text, ss.last_run_at::text, se.display_name, se.source "
-            "FROM scrape_schedules ss JOIN scrape_entities se ON se.id = ss.entity_id "
-            "WHERE ss.created_by = $1::uuid ORDER BY se.display_name",
-            user_id,
-        )
-    return [_schedule_from_row(row) for row in rows]
-
-
-async def create_schedule(
-    body: ScrapeScheduleWrite, user_id: str
-) -> ScrapeSchedule:
-    next_run = (
-        next_cron_time(body.cron_expression, body.timezone)
-        if body.active
-        else None
-    )
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "INSERT INTO scrape_schedules "
-            "(created_by, entity_id, cron_expression, timezone, active, next_run) "
-            "SELECT $1::uuid, se.id, $3, $4, $5, $6 "
-            "FROM scrape_entities se "
-            "WHERE se.id::text = $2 AND se.created_by = $1::uuid "
-            "ON CONFLICT (created_by, entity_id) DO UPDATE SET "
-            "cron_expression = EXCLUDED.cron_expression, timezone = EXCLUDED.timezone, "
-            "active = EXCLUDED.active, next_run = EXCLUDED.next_run, updated_at = NOW() "
-            "RETURNING id::text, entity_id::text, cron_expression, timezone, active, "
-            "created_at::text, updated_at::text, next_run::text, last_run_at::text",
-            user_id,
-            body.entity_id,
-            body.cron_expression,
-            body.timezone,
-            body.active,
-            next_run,
-        )
-        if row is None:
-            raise ScrapeNotFoundError("Saved scrape target not found")
-        entity = await conn.fetchrow(
-            "SELECT display_name, source FROM scrape_entities WHERE id = $1::uuid",
-            row["entity_id"],
-        )
-    values = dict(row)
-    values.update(dict(entity))
-    return ScrapeSchedule(**values)
-
-
-async def delete_schedule(schedule_id: str, user_id: str) -> bool:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        result = await conn.execute(
-            "DELETE FROM scrape_schedules "
-            "WHERE id::text = $1 AND created_by = $2::uuid",
-            schedule_id,
-            user_id,
-        )
+                    "Active runs cannot be removed. Cancel the run first."
+                )
+            result = await conn.execute(
+                "DELETE FROM etl_runs WHERE run_id::text = $1",
+                run_id,
+            )
     return result.endswith("1")
 
 
@@ -1165,205 +797,3 @@ async def stream_scrape_events(run_id: str, user_id: str):
         if status.status in {"completed", "partial", "failed", "cancelled"}:
             return
         await asyncio.sleep(1)
-
-
-async def _run_due_schedules_once() -> int:
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT ss.id::text AS schedule_id, ss.created_by::text, "
-            "ss.cron_expression, ss.timezone, se.id::text AS entity_id, "
-            "se.source, se.source_url, se.display_name, se.max_posts, "
-            "se.headless, se.auto_pipeline "
-            "FROM scrape_schedules ss JOIN scrape_entities se ON se.id = ss.entity_id "
-            "WHERE ss.active = TRUE AND ss.next_run <= NOW() "
-            "ORDER BY ss.next_run LIMIT 10"
-        )
-    started = 0
-    for row in rows:
-        next_run = next_cron_time(row["cron_expression"], row["timezone"])
-        async with pool.acquire() as conn:
-            claimed = await conn.fetchval(
-                "UPDATE scrape_schedules SET last_run_at = NOW(), next_run = $2, "
-                "updated_at = NOW() WHERE id::text = $1 AND active = TRUE "
-                "AND next_run <= NOW() RETURNING id::text",
-                row["schedule_id"],
-                next_run,
-            )
-        if not claimed:
-            continue
-        try:
-            await start_scrape(
-                source=row["source"],
-                url=row["source_url"],
-                entity_name=row["display_name"],
-                max_posts=row["max_posts"],
-                headless=row["headless"],
-                user_id=row["created_by"],
-                run_full_pipeline=row["auto_pipeline"],
-                saved_entity_id=row["entity_id"],
-                trigger_kind="schedule",
-            )
-            started += 1
-        except (ScrapeConflictError, ScrapePreflightError) as exc:
-            async with pool.acquire() as conn:
-                await conn.execute(
-                    "UPDATE scrape_entities SET last_scrape_status = 'failed', "
-                    "last_scrape_error = $2, updated_at = NOW() WHERE id::text = $1",
-                    row["entity_id"],
-                    str(exc),
-                )
-    return started
-
-
-async def _scheduler_loop() -> None:
-    while True:
-        try:
-            await _run_due_schedules_once()
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Scheduled scrape poll failed")
-        await asyncio.sleep(60)
-
-
-def start_scheduler() -> None:
-    global _scheduler_task
-    if _scheduler_task is None or _scheduler_task.done():
-        _scheduler_task = asyncio.create_task(_scheduler_loop())
-
-
-async def stop_scheduler() -> None:
-    global _scheduler_task
-    if _scheduler_task is not None:
-        _scheduler_task.cancel()
-        await asyncio.gather(_scheduler_task, return_exceptions=True)
-        _scheduler_task = None
-
-
-def _validate_facebook_cookie_list(cookies: Any, *, exists: bool) -> CookieStatus:
-    if not isinstance(cookies, list) or not cookies:
-        return CookieStatus(
-            exists=exists,
-            valid=False,
-            message="Invalid format: must be a non-empty array of cookies.",
-        )
-
-    required_fields = {"name", "value", "domain"}
-    now = datetime.now(timezone.utc)
-    expires_at: datetime | None = None
-    active_facebook_names: set[str] = set()
-
-    for index, cookie in enumerate(cookies):
-        if not isinstance(cookie, dict):
-            return CookieStatus(
-                exists=exists,
-                valid=False,
-                message=f"Invalid cookie at index {index}: must be an object.",
-            )
-        missing = required_fields - set(cookie)
-        if missing:
-            return CookieStatus(
-                exists=exists,
-                valid=False,
-                message=(
-                    f"Invalid cookie at index {index}: missing fields "
-                    f"{', '.join(sorted(missing))}."
-                ),
-            )
-
-        raw_exp = cookie.get("expirationDate", cookie.get("expires", -1))
-        try:
-            exp = float(raw_exp)
-        except (TypeError, ValueError):
-            exp = -1
-        if exp > 0:
-            try:
-                exp_dt = datetime.fromtimestamp(exp, tz=timezone.utc)
-            except (OverflowError, OSError, ValueError):
-                return CookieStatus(
-                    exists=exists,
-                    valid=False,
-                    message=f"Invalid expiry on cookie at index {index}.",
-                )
-            if exp_dt <= now:
-                continue
-            if expires_at is None or exp_dt < expires_at:
-                expires_at = exp_dt
-
-        domain = str(cookie.get("domain", "")).lstrip(".").casefold()
-        if domain == "facebook.com" or domain.endswith(".facebook.com"):
-            active_facebook_names.add(str(cookie.get("name", "")))
-
-    missing_critical = sorted({"c_user", "xs"} - active_facebook_names)
-    if missing_critical:
-        return CookieStatus(
-            exists=exists,
-            valid=False,
-            expires_at=expires_at.isoformat() if expires_at else None,
-            message=(
-                "Facebook login cookies are expired, missing, or use the wrong "
-                f"domain: {', '.join(missing_critical)}. Export fresh cookies."
-            ),
-        )
-
-    return CookieStatus(
-        exists=exists,
-        valid=True,
-        expires_at=expires_at.isoformat() if expires_at else None,
-        message=f"Valid — {len(cookies)} cookies loaded.",
-    )
-
-
-def check_facebook_cookies() -> CookieStatus:
-    """Check if cookies.json exists and contains active Facebook login cookies."""
-    if not COOKIE_PATH.exists():
-        return CookieStatus(
-            exists=False,
-            valid=False,
-            message="cookies.json not found at repo root. Facebook scraping requires valid cookies.",
-        )
-
-    try:
-        cookies = json.loads(COOKIE_PATH.read_text(encoding="utf-8"))
-        return _validate_facebook_cookie_list(cookies, exists=True)
-    except Exception as e:
-        return CookieStatus(
-            exists=True,
-            valid=False,
-            message=f"Error reading cookies.json: {e}",
-        )
-
-
-def upload_facebook_cookies(file_content: bytes) -> CookieStatus:
-    """Upload and validate Facebook cookies.json file."""
-    try:
-        cookies = json.loads(file_content.decode("utf-8"))
-
-        validation = _validate_facebook_cookie_list(cookies, exists=COOKIE_PATH.exists())
-        if not validation.valid:
-            return validation
-
-        temporary_path = COOKIE_PATH.with_name(f"{COOKIE_PATH.name}.tmp")
-        try:
-            temporary_path.write_text(
-                json.dumps(cookies, indent=2, ensure_ascii=False),
-                encoding="utf-8",
-            )
-            temporary_path.replace(COOKIE_PATH)
-        finally:
-            temporary_path.unlink(missing_ok=True)
-        return _validate_facebook_cookie_list(cookies, exists=True)
-
-    except json.JSONDecodeError as e:
-        return CookieStatus(
-            exists=False,
-            valid=False,
-            message=f"Invalid JSON: {e}",
-        )
-    except Exception as e:
-        return CookieStatus(
-            exists=False,
-            valid=False,
-            message=f"Upload failed: {e}",
-        )

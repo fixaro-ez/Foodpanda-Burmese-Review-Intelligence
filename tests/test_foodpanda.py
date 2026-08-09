@@ -26,6 +26,7 @@ sys.modules.setdefault('pymongo', pymongo)
 scraping = importlib.import_module('burmese_absa.scraping')
 foodpanda = importlib.import_module('burmese_absa.scraping.foodpanda')
 ingest = importlib.import_module('burmese_absa.ingest_to_mongo')
+exporter = importlib.import_module('nlp.export_to_postgres')
 
 
 class FakeResponse:
@@ -96,6 +97,31 @@ class FoodpandaUnitTests(unittest.TestCase):
         self.assertEqual(
             scraping.foodpanda_reviews_url(f'{base}/reviews'),
             f'{base}/reviews')
+
+    def test_entity_upsert_matches_preparation_partial_unique_index(self):
+        class ProcessedFeedbacks:
+            @staticmethod
+            def find(_query):
+                return [{
+                    'feedback_id': 'review-1',
+                    'entity_name': 'Example Branch',
+                    'platform_entity_key': 'abcd',
+                }]
+
+        class Database(dict):
+            def __getitem__(self, key):
+                self.asserted_key = key
+                return ProcessedFeedbacks()
+
+        cursor = MagicMock()
+        count = exporter.export_dim_entities(Database(), cursor)
+
+        self.assertEqual(count, 1)
+        sql = cursor.execute.call_args.args[0]
+        self.assertIn(
+            'ON CONFLICT (platform, platform_entity_key)', sql
+        )
+        self.assertIn('WHERE platform_entity_key IS NOT NULL', sql)
 
     def test_nested_api_discovery_rejects_message(self):
         payload = {'message':'not a review', 'data': {'items': [

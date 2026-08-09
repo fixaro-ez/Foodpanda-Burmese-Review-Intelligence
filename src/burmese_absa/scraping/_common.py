@@ -2,7 +2,7 @@
 Shared utility functions used by multiple scraping submodules.
 
 Originally part of `scraping.py` — extracted here so `storage`, `lifecycle`,
-`facebook`, and `foodpanda` can reuse them without circular imports.
+Foodpanda ingestion can reuse them without circular imports.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from urllib.parse import urlparse, urlunparse
 
 def parse_relative_time(raw_time_str: str, scrape_time: datetime = None) -> str:
     """
-    Facebook relative timestamps (e.g. "1d", "12h", "2w", "July 12", "1 July at 14:43")
+    Relative timestamps (for example, "1d", "12h", "2w", or "July 12")
     ကို Absolute ISO datetime string (YYYY-MM-DD HH:MM:SS) အဖြစ် ပြောင်းပေးသည်။
     
     Returns: ISO format string  e.g.  "2026-07-13 11:11:38"
@@ -29,7 +29,7 @@ def parse_relative_time(raw_time_str: str, scrape_time: datetime = None) -> str:
 
     s = raw_time_str.strip().lower()
 
-    # ── Facebook tooltip format: "Tuesday, 1 July 2026 at 14:43" ──
+    # Tooltip format: "Tuesday, 1 July 2026 at 14:43"
     # Also handles: "1 July 2026 at 14:43", "July 1, 2026 at 2:43 PM"
     tooltip_m = re.search(
         r'(\d{1,2})\s+([a-z]+)\s+(\d{4})\s+at\s+(\d{1,2}):(\d{2})',
@@ -156,7 +156,7 @@ def parse_relative_time(raw_time_str: str, scrape_time: datetime = None) -> str:
 
 def parse_count(raw):
     """
-    Facebook count strings (e.g. '1.2K', '662', '3.5M', '15') ကို integer ပြောင်းပေးသည်။
+    Compact count strings (for example '1.2K' or '3.5M') ကို integer ပြောင်းပေးသည်။
     """
     if isinstance(raw, int):
         return raw
@@ -292,5 +292,5 @@ def parse_foodpanda_relative_time(raw_time_str, scrape_time=None):
             'month': timedelta(days=val * 30), 'year': timedelta(days=val * 365),
         }
         return (scrape_time - delta_map.get(unit, timedelta())).strftime('%Y-%m-%d %H:%M:%S')
-    # Fallback: try the Facebook-style parser (handles "1d", "2w" short notation)
+    # Fallback parser handles compact "1d" and "2w" notation.
     return parse_relative_time(raw_time_str, scrape_time)

@@ -1,284 +1,175 @@
 # AGENTS.md
 
+## Product boundary
+
+This repository is a Foodpanda-only Burmese review-intelligence platform. A
+Foodpanda restaurant listing is a branch. Brands are shared reference records
+whose branch membership is managed manually after scraping/export.
+
+- Do not add another ingestion source without an explicit product decision.
+- `contents` stores raw Foodpanda restaurant metadata only.
+- The analytical path is `feedbacks` → `cleaned_feedbacks` →
+  `absa_processed_feedbacks` → `fact_review_absa_results`.
+- Applied historical migrations are immutable. Runtime retirement terms may
+  appear only in historical migrations and the one-time retirement utility.
+
 ## Prerequisites
 
-- **MongoDB** must be running before any scrape: `docker-compose up -d`
-- **`cookies.json`** (gitignored) must exist at the **repo root** for Facebook scraping
-- **`.env`** at repo root with Supabase PostgreSQL credentials (see `.env.example` in `backend/`)
-- **`backend/.env`** with Supabase keys, PG credentials, Google API key (see `backend/.env.example`)
-- Python venv (`.venv`) at repo root; backend has its own `requirements.txt`
-- Node.js 20+ for the frontend (`frontend/package.json`)
-- Windows-only deployment (Task Scheduler, not cron)
+- MongoDB: `docker-compose up -d`
+- Root `.env`: PostgreSQL export credentials
+- `backend/.env`: Supabase auth, PostgreSQL, MongoDB, and Google API settings
+- Root `.venv` with Python dependencies
+- Node.js 20+ for `frontend/`
+- Windows deployment uses Task Scheduler, not cron
+
+All Python commands run from the repository root with `PYTHONPATH=src`.
 
 ## Commands
 
-All Python commands run from the **repo root** with `PYTHONPATH=src`.
+```powershell
+# Scrape one Foodpanda branch (1–500 reviews; default 100)
+$env:PYTHONPATH='src'
+python -m burmese_absa --url '<restaurant_url>' --entity '<Branch Name>' --max-reviews 100 --headless
 
-### Data Pipeline (Python)
+# Review-only pipeline
+python -m burmese_absa.clean_feedbacks
+python -m burmese_absa.clean_feedbacks --reprocess
+python -m burmese_absa.clean_feedbacks --status
+python -m nlp.run_absa_pipeline
+python -m nlp.run_absa_pipeline --device cuda --batch-size 64
+python -m nlp.run_absa_pipeline --status
+python -m nlp.export_to_postgres
+python -m nlp.export_to_postgres --dry-run
+python -m nlp.export_to_postgres --status
 
-```bash
-# Start MongoDB
-docker-compose up -d
+# JSON backfill (Foodpanda exports only)
+python -m burmese_absa.ingest_to_mongo <file.json>
 
-# Stage 1: Scrape (Facebook)
-PYTHONPATH=src python -m burmese_absa --url https://www.facebook.com/<Page> --entity "<Name>" --max-posts 10 --headless
-
-# Stage 1: Scrape (Foodpanda)
-PYTHONPATH=src python -m burmese_absa --source foodpanda --url "<shop_url>" --entity "<Name>" --headless
-
-# Stage 2: Clean raw text for ABSA models
-PYTHONPATH=src python -m burmese_absa.clean_feedbacks                           # Clean unprocessed docs only
-PYTHONPATH=src python -m burmese_absa.clean_feedbacks --reprocess               # Drop and re-clean all
-PYTHONPATH=src python -m burmese_absa.clean_feedbacks --status                  # Show cleaning stats
-
-# Stage 3: ABSA inference pipeline
-PYTHONPATH=src python -m nlp.run_absa_pipeline                                  # Both pipelines
-PYTHONPATH=src python -m nlp.run_absa_pipeline --pipeline feedbacks             # Reviews only (Stage 1+2)
-PYTHONPATH=src python -m nlp.run_absa_pipeline --pipeline contents              # Posts only (Stage 1)
-PYTHONPATH=src python -m nlp.run_absa_pipeline --device cuda --batch-size 64    # GPU acceleration
-PYTHONPATH=src python -m nlp.run_absa_pipeline --status                         # Show pipeline status
-
-# Stage 4: Export to Supabase PostgreSQL
-PYTHONPATH=src python -m nlp.export_to_postgres                                 # Export ABSA results
-PYTHONPATH=src python -m nlp.export_to_postgres --dry-run                       # Preview
-PYTHONPATH=src python -m nlp.export_to_postgres --status                        # Row counts
-
-# Utility commands
-PYTHONPATH=src python -m burmese_absa --status                                  # Check tracking status
-PYTHONPATH=src python -m burmese_absa.ingest_to_mongo <file.json>              # JSON backfill (non-Facebook only)
-```
-
-### Backend (FastAPI)
-
-```bash
-cd backend
-pip install -r requirements.txt
+# Backend
+Set-Location backend
 uvicorn app.main:app --reload --port 8000
+
+# Frontend
+Set-Location frontend
+npm run dev
+npm run test
+npm run lint
+npm run build
 ```
 
-### Frontend (Next.js)
+## Tests
 
-```bash
-cd frontend
-npm install
-npm run dev          # Dev server on http://localhost:3000
-npm run build        # Production build
-npm run lint         # ESLint
+```powershell
+$env:PYTHONPATH='src'
+python -m unittest tests.test_foodpanda
+
+Set-Location backend
+..\.venv\Scripts\python.exe -m pytest tests
+
+Set-Location frontend
+npm run test
+npm run lint
+npm run build
 ```
 
-### Tests
+## Database migrations
 
-```bash
-# Scraper tests (unittest, from repo root)
-PYTHONPATH=src python -m unittest tests.test_facebook_posts
-PYTHONPATH=src python -m unittest tests.test_foodpanda
-
-# Backend tests (pytest, from backend/)
-cd backend
-pip install -r requirements.txt
-python -m pytest tests/
-
-# Frontend tests (node --test, from frontend/)
-cd frontend
-npm run test:mining
-npm run test:analytics
-npm run test:scraping
-```
-
-### Database Migrations
-
-Apply in Supabase SQL Editor in order:
+Apply in order:
 
 ```text
-init_db.sql                                              # Base star schema + scrape management
-migrations/20260731_brand_benchmark_impact.sql           # Historical brands/benchmark schema
-migrations/20260801_etl_health_scrape_management.sql     # ETL runs, scrape entities/runs/schedules
-migrations/20260801_pipeline_default_and_integrity.sql   # Pipeline defaults and integrity
-migrations/20260801_scrape_schedule_fk_index.sql         # Schedule FK index
-migrations/20260802_security_and_integrity_hardening.sql # RLS, grants, constraints, secure views
-migrations/20260802_review_level_sentiment_views.sql     # Distinct-review overview and trend metrics
-migrations/20260802_remove_social_post_classifications.sql # Remove retired impact schema
-migrations/20260804_five_aspect_model_cutover.sql         # Retrained five-aspect taxonomy cutover
-views.sql                                                # Analytics views
+init_db.sql (fresh installations only)
+migrations/20260731_brand_benchmark_impact.sql
+migrations/20260801_etl_health_scrape_management.sql
+migrations/20260801_pipeline_default_and_integrity.sql
+migrations/20260801_scrape_schedule_fk_index.sql
+migrations/20260802_security_and_integrity_hardening.sql
+migrations/20260802_review_level_sentiment_views.sql
+migrations/20260802_remove_social_post_classifications.sql
+migrations/20260804_five_aspect_model_cutover.sql
+migrations/20260809_prepare_foodpanda_branch_identity.sql
+migrations/20260809_retire_facebook_and_finalize_review_schema.sql
+views.sql
 ```
 
-## Project Layout
+The two 20260809 migrations are the forward-only upgrade path. Run
+`scripts/reconcile_foodpanda_branches.py` between them. `init_db.sql` represents
+the final Foodpanda-only state and is not applied over an existing database.
 
-```
-Selenium/
-├── src/
-│   ├── burmese_absa/                # Data ingestion package
-│   │   ├── __init__.py
-│   │   ├── __main__.py              # CLI entry: python -m burmese_absa
-│   │   ├── scraping/                # Unified scraper (split into submodules)
-│   │   │   ├── __init__.py          # Re-exports all public symbols
-│   │   │   ├── __main__.py          # python -m burmese_absa.scraping → CLI
-│   │   │   ├── _config.py           # MongoDB URI, REACTION_KEYS, FOODPANDA_* constants
-│   │   │   ├── _common.py           # Timestamp parsers, text normalizers
-│   │   │   ├── storage.py           # In-memory session_data + JSON export
-│   │   │   ├── lifecycle.py         # 30-day MongoDB lifecycle, get_db, indexes
-│   │   │   ├── facebook.py          # Async Facebook post + reaction scraping
-│   │   │   ├── foodpanda.py         # Sync Foodpanda review scraping
-│   │   │   └── cli.py               # argparse CLI (interactive + non-interactive)
-│   │   ├── clean_feedbacks.py       # 5-stage Burmese text cleaning
-│   │   └── ingest_to_mongo.py       # JSON backfill (non-Facebook only)
-│   └── nlp/                         # NLP pipeline package
-│       ├── __init__.py
-│       ├── run_absa_pipeline.py     # 2-stage ABSA inference
-│       └── export_to_postgres.py    # MongoDB → Supabase ETL
-├── backend/                         # FastAPI backend
-│   ├── app/
-│   │   ├── main.py                  # FastAPI app, lifespan, CORS, router mounts
-│   │   ├── auth.py                  # Supabase JWT bearer auth (AuthUser, get_current_user)
-│   │   ├── config.py                # pydantic-settings (SUPABASE_*, PG_*, GOOGLE_*, MONGO_URI)
-│   │   ├── database.py              # asyncpg pool + Supabase client singletons
-│   │   ├── models/                  # Pydantic schemas (analytics, benchmark, brands, chat, entities, etl, mining, scraping)
-│   │   ├── routers/                 # Route handlers (analytics, brands, chat, entities, etl, mining, scraping)
-│   │   └── services/                # Business logic (analytics, benchmark, brands, chat, entities, etl, mining, scraping)
-│   ├── tests/                       # Backend pytest tests
-│   │   ├── test_analytics.py
-│   │   ├── test_benchmark.py
-│   │   ├── test_chat.py
-│   │   ├── test_etl_health.py
-│   │   ├── test_health.py
-│   │   ├── test_mining.py
-│   │   ├── test_pipeline_freshness.py
-│   │   └── test_scraping.py
-│   ├── requirements.txt
-│   └── .env.example
-├── frontend/                        # Next.js 16 frontend (React 19)
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── (app)/               # Authenticated routes
-│   │   │   │   ├── dashboard/       # Main analytics dashboard
-│   │   │   │   ├── entities/        # Entity list + [id] detail
-│   │   │   │   ├── analytics/       # Overview + Benchmark tabs
-│   │   │   │   ├── chat/            # Chat with Data (AI workspace)
-│   │   │   │   ├── mining/          # Association rules + entity clusters
-│   │   │   │   └── scraping/        # Scrape control center
-│   │   │   ├── api/                 # Next.js API routes (chat-sql proxy)
-│   │   │   ├── login/               # Supabase auth (sign in/up/forgot)
-│   │   │   ├── layout.tsx           # Root layout
-│   │   │   ├── globals.css          # Design tokens, dark mode surfaces
-│   │   │   └── page.tsx             # Redirect → /dashboard
-│   │   ├── components/
-│   │   │   ├── analytics/           # Brand mapping and benchmark panels
-│   │   │   ├── charts/              # Recharts: sentiment trends, aspect bars, engagement, radar, donuts
-│   │   │   ├── chat/                # AI chat workspace (streaming, inline viz, pinning)
-│   │   │   ├── dashboard/           # KPI strip, aspect radar, top drivers, social engagement
-│   │   │   ├── etl/                 # ETL health dialog
-│   │   │   ├── layout/              # Sidebar, header, filter bar, filter sync
-│   │   │   ├── mining/              # Association rules + entity clusters panels
-│   │   │   ├── scraping/            # Scrape manager drawer
-│   │   │   ├── ui/                  # shadcn primitives (button, card, dialog, tabs, etc.)
-│   │   │   ├── providers.tsx        # TanStack Query + next-themes + toast providers
-│   │   │   ├── data-error.tsx       # Reusable error state
-│   │   │   └── error-boundary.tsx   # React error boundary
-│   │   ├── hooks/                   # use-api.ts, use-analytics.ts
-│   │   └── lib/                     # api.ts, types.ts, myanmar.ts, stores/, supabase/, utils
-│   ├── AGENTS.md                    # Frontend-specific agent instructions
-│   ├── package.json
-│   └── .env.local.example
-├── models/                          # Local ML model weights (gitignored)
-│   ├── stage1_xlm_roberta_base/     # Five-aspect detection
-│   └── stage2_xlm_roberta_base/     # Sentiment classification
-├── tests/                           # Scraper tests (unittest)
-│   ├── __init__.py
-│   ├── test_facebook_posts.py
-│   └── test_foodpanda.py
-├── migrations/                      # Supabase SQL migrations
-│   ├── 20260731_brand_benchmark_impact.sql
-│   ├── 20260801_etl_health_scrape_management.sql
-│   ├── 20260801_pipeline_default_and_integrity.sql
-│   ├── 20260801_scrape_schedule_fk_index.sql
-│   ├── 20260802_remove_social_post_classifications.sql
-│   └── 20260804_five_aspect_model_cutover.sql
-├── docs/
-│   ├── CAPSTONE_PROJECT.md
-│   ├── Project_Database_Design.md
-│   ├── BI-NLP-Dashboard-UIUX-Architecture-v3.md
-│   ├── etl-scrape-management.md
-│   ├── implementation_plan.md
-│   ├── TASK_ASSIGNMENTS.md
-├── init_db.sql                      # Base DDL (star schema + scrape management)
-├── views.sql                        # Analytics views (power API endpoints)
-├── docker-compose.yaml              # MongoDB container
-├── .env                             # Root env (PG credentials for export script)
-├── cookies.json                     # Facebook auth cookies (gitignored)
-├── opencode.json                    # OpenCode configuration
-└── AGENTS.md                        # This file
-```
+## Cutover safety
+
+- `scripts/retire_facebook.py` defaults to dry-run.
+- Confirm mode requires the exact confirmation token and an external archive
+  directory outside this repository.
+- Archive checksums and disposable MongoDB/PostgreSQL restore verification must
+  succeed before purge is available.
+- Run `scripts/reconcile_foodpanda_branches.py` in dry-run first. It must resolve
+  every fact row to one vendor code before the retirement migration.
+- Never run cutover utilities during normal development or automated tests.
 
 ## Architecture
 
-### Data Pipeline (Python CLI)
+### Data pipeline
 
-- **Single CLI entry point**: `python -m burmese_absa` invokes `burmese_absa.scraping.cli.main()`.
-- **`burmese_absa.scraping`** is the unified scraper. It is a package split into focused submodules, but every public symbol is re-exported from `burmese_absa.scraping` for backward compatibility.
-- **Facebook uses `async_playwright`**, Foodpanda/blog use `sync_playwright`. Both write to MongoDB.
-- **`ingest_to_mongo.py`** is only for non-Facebook sources and backfills.
-- **MongoDB** is the data lake. Database: `feedback_analytics`, collections: `contents`, `feedbacks`, `cleaned_contents`, `cleaned_feedbacks`, `absa_processed_contents`, `absa_processed_feedbacks`.
-- **`clean_feedbacks.py`** is the 5-stage Burmese-aware text cleaning pipeline. Writes to separate cleaned collections. Original data is never modified.
-- **`run_absa_pipeline.py`** runs 2-stage ABSA inference (aspect detection + sentiment classification) on cleaned text.
-- **`export_to_postgres.py`** exports ABSA results from MongoDB to the Supabase PostgreSQL star schema.
+- `src/burmese_absa/scraping/foodpanda.py`: structured API collection with a
+  Playwright browser fallback; both honor `max_reviews`.
+- MongoDB `contents`: canonical URL, vendor code, display name, overall rating,
+  diagnostics, and scrape timestamps.
+- MongoDB review collections: raw, cleaned, and processed feedbacks.
+- `src/nlp/export_to_postgres.py`: stable-key branch resolution and idempotent
+  long-format fact export.
 
-### Backend (FastAPI)
+### Backend
 
-- **FastAPI app** at `backend/app/main.py` with lifespan-managed scheduler and asyncpg pool.
-- **Supabase JWT auth** via `auth.py` — every endpoint requires a valid bearer token.
-- **7 routers** mounted under `/api/`: entities, brands, analytics, etl, chat, mining, scraping.
-- **Services layer** contains all business logic; routers are thin.
-- **Scheduler** runs inside the FastAPI lifespan, checks `scrape_schedules` every 60 seconds, triggers due scrapes.
-- **Database access**: asyncpg pool for PostgreSQL reads/writes, Supabase client for auth, pymongo for MongoDB.
+- FastAPI at `backend/app/main.py`; all application routes require Supabase JWT.
+- Thin routers and service-layer business logic.
+- Owner-scoped RLS for scrape runs. Legacy saved-target and schedule tables are retained only for rollback and have no runtime API.
+- Shared `dim_brands` and `bridge_brand_branches` reference data; direct client
+  writes are denied and changes go through authenticated backend routes.
+- Migrations are authoritative; services must not create schema at runtime.
 
-### Frontend (Next.js 16 + React 19)
+### Frontend
 
-- **Dark-first theme** with semantic design tokens (sentiment, alert, entity, pipeline colors as CSS variables).
-- **Supabase Auth** for login/signup, JWT auto-attached to API calls.
-- **Zustand** global filter store (entity, days, aspect) synced to URL params; comparison controls remain local to the analysis that uses them.
-- **TanStack Query** for server state with `useApi()` wrapper supporting polling.
-- **shadcn/ui** primitives (new-york style) in `src/components/ui/`.
-- **Recharts** for all chart visualizations.
-- **Noto Sans Myanmar** font for Burmese text, Geist for English/Burglish.
+- Next.js 16 / React 19, dark-first, shadcn primitives, Recharts, Zustand global
+  filters, TanStack Query server state, and Supabase auth.
+- `/scraping` is the only scrape manager.
+- Dashboard shows Branch Performance.
+- Analytics has Overview plus Brand and Branch benchmark modes.
 
-### PostgreSQL Star Schema (Supabase)
+### PostgreSQL model
 
-| Table | Description |
+| Object | Purpose |
 |---|---|
-| `dim_entities` | Dimension: shops and pages (entity_name, platform, metadata) |
-| `dim_brands` | Brand-to-Facebook-page mapping |
-| `bridge_brand_foodpanda_shops` | Brand-to-Foodpanda-shop many-to-many |
-| `fact_social_posts` | Facebook posts with reactions + ABSA-promoted aspects |
-| `fact_review_absa_results` | Review ABSA results in long format (one row per aspect-sentiment pair) |
-| `etl_runs` | Pipeline audit log (backward-compatible canonical source) |
-| `scrape_entities` | Saved scrape targets (owner-scoped, RLS) |
-| `scrape_runs` | Live scrape progress (references etl_runs, RLS) |
-| `scrape_schedules` | Cron schedules with IANA timezone (RLS) |
+| `dim_entities` | Foodpanda branches, unique by `(platform, platform_entity_key)` |
+| `dim_brands` | Shared brand names |
+| `bridge_brand_branches` | One-brand-at-most membership for each branch |
+| `fact_review_absa_results` | One row per review/aspect/sentiment observation |
+| `etl_runs` | Review-pipeline audit log |
+| `scrape_runs` | Owner-scoped manual scrape management and progress |
 
-Views in `views.sql`: `v_entity_sentiment_overview`, `v_aspect_breakdown`, and others power analytics API endpoints.
+Analytics views are declared in `views.sql` with `security_invoker`.
 
-## Testing Quirks
+## Benchmark rules
 
-- `tests/test_foodpanda.py` **mocks all imports** (`playwright`, `pymongo`) at the top of the file. Tests must work with these mocks.
-- Scraper tests use `unittest` — no pytest config, no test runner script.
-- Facebook tests import pure functions from `burmese_absa.scraping` — no browser or DB needed.
-- Foodpanda tests use `importlib.import_module('burmese_absa.scraping')` and `importlib.import_module('burmese_absa.ingest_to_mongo')` so the mocks apply.
-- Backend tests use **pytest** and are in `backend/tests/`.
-- Frontend tests use **node --test** with `--experimental-strip-types` (see `package.json` scripts).
-- Frontend verification: `npm run lint` and `npm run build`.
+- Reviews are `COUNT(DISTINCT feedback_id)` within the selected comparison set.
+- Observations exclude `no_aspect`.
+- Net aspect sentiment is `(positive - negative) / classified observations`;
+  neutral remains in the denominator.
+- Branch conclusion threshold: 10 distinct reviews.
+- Brand conclusion threshold: 30 distinct reviews.
+- Aspect gap threshold: both cells need 5 observations.
+- Advantage threshold: absolute net difference at least 0.10.
+- Low-sample rows remain visible but have no rank, winner, or gap claim.
+- Branch rank: net sentiment descending, review count descending, normalized
+  branch name ascending.
+- Review share describes only the selected comparison set.
 
-## Key Conventions
+## Key conventions
 
-- Facebook reaction counts: unknown categories are `None`, never `0`. Incomplete breakdowns never produce false-zero ratios.
-- Reaction keys: `("like", "love", "care", "haha", "wow", "sad", "angry")`
-- Burmese text, digits, and month names are first-class — encoding is forced to UTF-8 at startup.
-- `engagement_history` is capped at 100 snapshots per post (`MAX_ENGAGEMENT_HISTORY`).
-- `facebook_data.json` is debug output only — never ingest it via `ingest_to_mongo`.
-- **ABSA aspects** (5): `product_quality`, `fulfillment_and_speed`, `price_and_value`, `staff_and_service`, `variety_and_availability`.
-- **Sentiment labels** (3): `Positive`, `Negative`, `Neutral`.
-- Dedup key: `_id = fb_post_<sha256(normalized_page_url + platform_content_id)>`.
-- 30-day lifecycle: posts within 30 days get engagement-only updates; expired posts are marked `lifecycle_status: "final"`.
-- Derived metrics must always be recalculated immediately before MongoDB writes.
-- Frontend: never use generic `green-500`/`red-500` for sentiment; always use semantic tokens (`text-sentiment-positive`, etc.).
-- Frontend: dark is the default theme; `<html>` has `suppressHydrationWarning`.
-- All scrape management tables have RLS enabled and are owner-scoped to `auth.uid()`.
+- Stable branch identity comes from the Foodpanda vendor code extracted from a
+  canonical restaurant URL; display names are mutable.
+- `max_reviews` defaults to 100 and must remain within 1–500 at every boundary.
+- ABSA taxonomy: `product_quality`, `fulfillment_and_speed`, `price_and_value`,
+  `staff_and_service`, `variety_and_availability`.
+- Sentiments: `Positive`, `Negative`, `Neutral`.
+- Burmese Unicode, digits, and month names are first-class.
+- Frontend sentiment colors must use semantic tokens, never generic red/green.

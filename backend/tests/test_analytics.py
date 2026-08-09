@@ -60,17 +60,14 @@ class _QueueConnection:
 
 
 class EntityAnalyticsTests(unittest.IsolatedAsyncioTestCase):
-    async def test_entity_overview_includes_facebook_entities_without_reviews(self):
+    async def test_entity_overview_includes_foodpanda_branches_without_reviews(self):
         connection = _Connection(
             [
                 {
                     "entity_id": 2,
-                    "entity_name": "Lotteria Myanmar",
-                    "platform": "facebook",
-                    "total_posts": 6,
-                    "total_reactions": 5296,
-                    "total_shares": 104,
-                    "total_comments": 136,
+                    "entity_name": "Lotteria Junction Branch",
+                    "platform": "foodpanda",
+                    "platform_entity_key": "vendor-002",
                     "total_reviews": 0,
                     "positive_count": 0,
                     "negative_count": 0,
@@ -88,13 +85,11 @@ class EntityAnalyticsTests(unittest.IsolatedAsyncioTestCase):
             entities = await analytics.get_entity_sentiment_overviews()
 
         self.assertIn("FROM dim_entities de", connection.query)
-        self.assertIn("LEFT JOIN post_stats", connection.query)
+        self.assertNotIn("social", connection.query.lower())
         self.assertIn("PARTITION BY entity_id, feedback_id", connection.query)
         self.assertIn("WHERE review_rank = 1", connection.query)
         self.assertEqual(len(entities), 1)
-        self.assertEqual(entities[0].entity_name, "Lotteria Myanmar")
-        self.assertEqual(entities[0].total_posts, 6)
-        self.assertEqual(entities[0].total_reactions, 5296)
+        self.assertEqual(entities[0].entity_name, "Lotteria Junction Branch")
         self.assertEqual(entities[0].total_reviews, 0)
         self.assertIsNone(entities[0].positive_ratio)
 
@@ -105,10 +100,6 @@ class EntityAnalyticsTests(unittest.IsolatedAsyncioTestCase):
                     "entity_id": 1,
                     "entity_name": "Negative-only shop",
                     "platform": "foodpanda",
-                    "total_posts": 0,
-                    "total_reactions": None,
-                    "total_shares": None,
-                    "total_comments": None,
                     "total_reviews": 2,
                     "positive_count": 0,
                     "negative_count": 2,
@@ -345,40 +336,6 @@ class KpiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(kpis.daily_volumes, [])
 
 
-class ReactionMixTests(unittest.IsolatedAsyncioTestCase):
-    async def test_incomplete_posts_never_coerced_to_zero_ratios(self):
-        row = {
-            "like": 100,
-            "love": 50,
-            "care": 5,
-            "haha": 30,
-            "wow": 2,
-            "sad": 1,
-            "angry": 4,
-            "total_posts": 20,
-            "incomplete_posts": 3,
-            "positivity_ratio": None,
-            "negativity_ratio": None,
-            "haha_ratio": None,
-        }
-        connection = _QueueConnection([row])
-        with patch.object(analytics, "get_pool", return_value=_Pool(connection)):
-            mix = await analytics.get_reaction_mix(entity_id=1, days=30)
-
-        _, query, args = connection.calls[0]
-        self.assertIn("like_count IS NULL", query)
-        self.assertIn(
-            "SUM(haha_count) FILTER (WHERE like_count IS NOT NULL",
-            query,
-        )
-        self.assertEqual(args, (1, 30))
-        self.assertEqual(mix.incomplete_posts, 3)
-        self.assertIsNone(mix.positivity_ratio)
-        self.assertIsNone(mix.negativity_ratio)
-        self.assertIsNone(mix.haha_ratio)
-        self.assertEqual(mix.like, 100)
-
-
 class DriversAndFlaggedTests(unittest.IsolatedAsyncioTestCase):
     async def test_drivers_ordered_by_negative_count_with_limit(self):
         connection = _QueueConnection(
@@ -430,32 +387,6 @@ class DriversAndFlaggedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args, (1, 30, "fulfillment_and_speed", 5))
         self.assertEqual(reviews[0].entity_name, "OMUK")
         self.assertEqual(reviews[0].sentiment_label, "Negative")
-
-
-class EngagementTrendTests(unittest.IsolatedAsyncioTestCase):
-    async def test_engagement_trends_groups_by_day(self):
-        connection = _QueueConnection(
-            [
-                [
-                    {
-                        "d": "2026-07-31",
-                        "total_reactions": 500,
-                        "total_shares": 20,
-                        "total_comments": 40,
-                        "positivity_ratio": 0.6,
-                        "negativity_ratio": 0.1,
-                        "haha_ratio": 0.05,
-                    }
-                ]
-            ]
-        )
-        with patch.object(analytics, "get_pool", return_value=_Pool(connection)):
-            trends = await analytics.get_engagement_trends(entity_id=None, days=30)
-
-        _, query, _ = connection.calls[0]
-        self.assertIn("GROUP BY d", query)
-        self.assertEqual(trends[0].total_reactions, 500)
-        self.assertEqual(trends[0].positivity_ratio, 0.6)
 
 
 if __name__ == "__main__":

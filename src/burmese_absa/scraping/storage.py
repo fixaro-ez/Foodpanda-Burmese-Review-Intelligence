@@ -1,9 +1,8 @@
 """
 In-memory data structure and JSON export for the scraping session.
 
-This module is the source-of-truth for the legacy in-memory `session_data` list
-that some scrapers (Foodpanda, blog) populate before flushing to MongoDB.
-Facebook scraping writes to MongoDB directly and does not use this module.
+This module owns the short-lived `session_data` list that the Foodpanda scraper
+populates before flushing branch metadata and reviews to MongoDB.
 """
 
 from __future__ import annotations

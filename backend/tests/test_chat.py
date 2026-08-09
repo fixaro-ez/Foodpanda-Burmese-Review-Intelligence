@@ -56,7 +56,7 @@ class ReadOnlySQLTests(unittest.TestCase):
         chat.validate_question_scope(
             "what branch of kfc has the most positive reviews",
             "SELECT overview.* FROM v_entity_sentiment_overview overview "
-            "JOIN bridge_brand_foodpanda_shops bridge "
+            "JOIN bridge_brand_branches bridge "
             "ON bridge.entity_id = overview.entity_id "
             "JOIN dim_brands brand ON brand.brand_id = bridge.brand_id "
             "WHERE LOWER(brand.brand_name) = 'kfc'",
@@ -150,7 +150,7 @@ class KeywordRouteTests(unittest.TestCase):
             "what branch of kfc has the most positive reviews", "en"
         )
         self.assertIsNotNone(result)
-        self.assertIn("bridge_brand_foodpanda_shops", result[0])
+        self.assertIn("bridge_brand_branches", result[0])
         self.assertIn("LOWER('kfc')", result[0])
         self.assertIn("KFC branches", result[1])
 
@@ -161,10 +161,6 @@ class KeywordRouteTests(unittest.TestCase):
         result = chat._keyword_route("compare entities", "en")
         self.assertIsNotNone(result)
         self.assertIn("v_entity_sentiment_overview", result[0])
-
-        result = chat._keyword_route("show Facebook engagement", "en")
-        self.assertIsNotNone(result)
-        self.assertIn("v_facebook_engagement", result[0])
 
         result = chat._keyword_route("how do you know the db schema", "en")
         self.assertIsNotNone(result)
@@ -234,7 +230,7 @@ class QueryDataFallbackTests(unittest.IsolatedAsyncioTestCase):
 
     def test_text_to_sql_prompt_requires_brand_branch_scope(self):
         prompt = chat._build_system_prompt()
-        self.assertIn("bridge_brand_foodpanda_shops", prompt)
+        self.assertIn("bridge_brand_branches", prompt)
         self.assertIn("Do not rank unrelated entities", prompt)
         self.assertIn("Never silently drop a requested filter", prompt)
 

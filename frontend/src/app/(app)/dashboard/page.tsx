@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useMemo } from "react"
 import { useRouter } from "next/navigation"
@@ -6,7 +6,7 @@ import { AspectBreakdownPanel } from "@/components/dashboard/aspect-breakdown-pa
 import { AspectRadarPanel } from "@/components/dashboard/aspect-radar-panel"
 import { KpiStrip } from "@/components/dashboard/kpi-strip"
 import { PinnedChatInsights } from "@/components/dashboard/pinned-chat-insights"
-import { SocialEngagementPanel } from "@/components/dashboard/social-engagement-panel"
+import { BranchPerformancePanel } from "@/components/dashboard/branch-performance-panel"
 import { TopDriversPanel } from "@/components/dashboard/top-drivers-panel"
 import { SentimentTrendChart } from "@/components/charts/sentiment-trend-chart"
 import { DataError } from "@/components/data-error"
@@ -54,8 +54,8 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">
-          Sentiment, aspect, and engagement signals for the active entity and
-          date filters.
+          Review sentiment, aspect drivers, and branch performance for the
+          active filters.
         </p>
       </div>
 
@@ -86,7 +86,7 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle>Aspect health radar</CardTitle>
             <CardDescription>
-              Six ABSA dimensions with optional entity comparison
+              Five ABSA dimensions with optional branch comparison
             </CardDescription>
           </CardHeader>
           <CardContent className="min-w-0">
@@ -121,21 +121,21 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Card id="panel-engagement" className="min-w-0 scroll-mt-36">
+      <Card id="panel-branches" className="min-w-0 scroll-mt-36">
         <CardHeader>
-          <CardTitle>Social engagement</CardTitle>
+          <CardTitle>Branch performance</CardTitle>
           <CardDescription>
-            Facebook reaction mix and positivity, negativity, and haha ratios
+            Top and bottom eligible branches by net aspect sentiment
           </CardDescription>
         </CardHeader>
         <CardContent className="min-w-0">
-          <SocialEngagementPanel />
+          <BranchPerformancePanel />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Entity performance</CardTitle>
+          <CardTitle>Branch review performance</CardTitle>
           <CardDescription>
             Active entity, or all entities when no entity filter is set
           </CardDescription>
@@ -154,10 +154,8 @@ export default function DashboardPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Entity</TableHead>
-                    <TableHead>Platform</TableHead>
-                    <TableHead className="text-right">Data</TableHead>
-                    <TableHead className="text-right">Engagement</TableHead>
+                    <TableHead>Branch</TableHead>
+                    <TableHead className="text-right">Reviews</TableHead>
                     <TableHead className="text-right">Positive</TableHead>
                     <TableHead className="text-right">Negative</TableHead>
                     <TableHead className="text-right">Positive %</TableHead>
@@ -188,17 +186,8 @@ export default function DashboardPage() {
                       >
                         {entity.entity_name}
                       </TableCell>
-                      <TableCell>{entity.platform}</TableCell>
                       <TableCell className="text-right">
-                        {entity.platform === "facebook"
-                          ? `${entity.total_posts.toLocaleString()} posts`
-                          : `${entity.total_reviews.toLocaleString()} reviews`}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {entity.platform === "facebook" &&
-                        entity.total_reactions != null
-                          ? `${entity.total_reactions.toLocaleString()} reactions`
-                          : "—"}
+                        {entity.total_reviews.toLocaleString()}
                       </TableCell>
                       <TableCell className="text-right">
                         {entity.total_reviews > 0

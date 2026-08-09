@@ -156,7 +156,7 @@ export function EntityRadar({ series, loading }: EntityRadarProps) {
           minWidth={0}
           initialDimension={{ width: 500, height: 320 }}
         >
-          <RadarChart data={chartData} outerRadius="70%" role="img" aria-label="Six-axis ABSA aspect radar chart">
+          <RadarChart data={chartData} outerRadius="70%" role="img" aria-label="Five-axis ABSA aspect radar chart">
             <PolarGrid />
             <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10 }} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />

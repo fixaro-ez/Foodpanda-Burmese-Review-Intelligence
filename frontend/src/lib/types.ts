@@ -2,7 +2,10 @@ export interface Entity {
   entity_id: number
   entity_name: string
   platform: string
+  platform_entity_key: string
   platform_metadata: Record<string, unknown> | null
+  brand_id: number | null
+  brand_name: string | null
 }
 
 export interface EntityListResponse {
@@ -24,10 +27,6 @@ export interface EntitySentimentOverview {
   entity_id: number
   entity_name: string
   platform: string
-  total_posts: number
-  total_reactions: number | null
-  total_shares: number | null
-  total_comments: number | null
   total_reviews: number
   positive_count: number
   negative_count: number
@@ -53,17 +52,6 @@ export interface SentimentTrendPoint {
   negative_count: number
   neutral_count: number
   positive_ratio: number
-}
-
-export interface FacebookEngagement {
-  entity_id: number
-  entity_name: string
-  total_posts: number
-  total_reactions: number | null
-  total_shares: number | null
-  total_comments: number | null
-  avg_positivity_ratio: number | null
-  avg_negativity_ratio: number | null
 }
 
 export interface ChatResponse {
@@ -221,23 +209,22 @@ export interface EntityClusterResponse {
 
 // ---------- Brand mappings ----------
 
-export interface BrandEntity {
+export interface BranchSummary {
   entity_id: number
   entity_name: string
   platform: string
+  platform_entity_key: string
 }
 
 export interface Brand {
   brand_id: number
   brand_name: string
-  facebook_entity: BrandEntity
-  foodpanda_shops: BrandEntity[]
+  branches: BranchSummary[]
 }
 
 export interface BrandWrite {
   brand_name: string
-  facebook_entity_id: number
-  foodpanda_entity_ids: number[]
+  branch_entity_ids: number[]
 }
 
 // ---------- Competitor benchmarking ----------
@@ -245,57 +232,127 @@ export interface BrandWrite {
 export interface BenchmarkBrand {
   brand_id: number
   brand_name: string
-  facebook_entity_id: number
-  foodpanda_entity_ids: number[]
+  branch_entity_ids: number[]
   review_count: number
+  observation_count: number
+  positive_count: number
+  negative_count: number
+  neutral_count: number
+  net_aspect_sentiment: number | null
+  review_share: number
+  avg_confidence: number | null
   eligible: boolean
-  facebook_post_count: number
-  facebook_weighted_engagement: number
-  facebook_share: number | null
-  foodpanda_share: number | null
-  combined_share_of_voice: number | null
-  net_sentiment: number | null
   warning: string | null
 }
 
 export interface BenchmarkAspectCell {
-  brand_id: number
+  owner_id: number
   aspect: string
   observation_count: number
   positive_count: number
   negative_count: number
   neutral_count: number
-  net_sentiment: number | null
+  net_aspect_sentiment: number | null
+  avg_confidence: number | null
   eligible: boolean
 }
 
 export interface BenchmarkInsight {
   kind: "advantage" | "vulnerability"
   aspect: string
-  primary_brand_id: number
-  competitor_brand_id: number
+  leader_id: number
+  laggard_id: number
   delta: number
 }
 
-export interface BenchmarkResponse {
+export interface BranchAspectCell {
+  entity_id: number
+  aspect: string
+  observation_count: number
+  positive_count: number
+  negative_count: number
+  neutral_count: number
+  net_aspect_sentiment: number | null
+  avg_confidence: number | null
+  eligible: boolean
+}
+
+export interface BranchInsight {
+  kind: "advantage" | "vulnerability"
+  aspect: string
+  leader_entity_id: number
+  laggard_entity_id: number
+  delta: number
+}
+
+export interface BrandBenchmarkResponse {
   brands: BenchmarkBrand[]
   aspects: BenchmarkAspectCell[]
   insights: BenchmarkInsight[]
   meta: {
-    filters: {
-      brands: Array<{
-        brand_id: number
-        foodpanda_entity_ids: number[]
-      }>
-      days: number
-    }
-    minimum_reviews: number
-    delta_threshold: number
-    sufficient_data: boolean
-    eligible_brand_count: number
-    channel_shares_available: boolean
+    selections: Array<{ brand_id: number; branch_entity_ids: number[] }>
+    days: number
+    thresholds: BenchmarkThresholds
+    eligible_count: number
     assumptions: string[]
   }
+}
+
+export interface BenchmarkThresholds {
+  minimum_reviews: number
+  minimum_aspect_observations: number
+  delta_threshold: number
+}
+
+export interface BenchmarkBranch {
+  entity_id: number
+  entity_name: string
+  review_count: number
+  observation_count: number
+  positive_count: number
+  negative_count: number
+  neutral_count: number
+  net_aspect_sentiment: number | null
+  review_share: number
+  avg_confidence: number | null
+  eligible: boolean
+  rank: number | null
+  warning: string | null
+}
+
+export interface BranchBenchmarkResponse {
+  branches: BenchmarkBranch[]
+  aspects: BranchAspectCell[]
+  insights: BranchInsight[]
+  meta: {
+    brand: Brand
+    selected_branch_ids: number[]
+    days: number
+    thresholds: BenchmarkThresholds
+    eligible_count: number
+    low_sample_count: number
+    assumptions: string[]
+  }
+}
+
+export interface BranchPerformanceItem {
+  entity_id: number
+  entity_name: string
+  brand_id: number
+  brand_name: string
+  review_count: number
+  observation_count: number
+  net_aspect_sentiment: number | null
+  avg_confidence: number | null
+}
+
+export interface BranchPerformanceResponse {
+  leaders: BranchPerformanceItem[]
+  laggards: BranchPerformanceItem[]
+  low_sample_count: number
+  minimum_reviews: number
+  days: number
+  scoped_brand_id: number | null
 }
 
 // ---------- Scraping types ----------
@@ -321,7 +378,6 @@ export interface ScrapeRunStatus {
   phase: string | null
   progress_percent: number | null
   cancellation_requested: boolean
-  saved_entity_id: string | null
 }
 
 export interface ScrapeRunHistory {
@@ -333,20 +389,13 @@ export interface ScrapeRunHistory {
   duration_seconds: number | null
   stats: Record<string, unknown> | null
   error: string | null
-}
-
-export interface CookieStatus {
-  exists: boolean
-  valid: boolean
-  expires_at: string | null
-  message: string
+  removable: boolean
 }
 
 export interface ScrapeReadiness {
-  source: "facebook" | "foodpanda"
+  source: "foodpanda"
   ready: boolean
   mongodb_ready: boolean
-  cookies_ready: boolean | null
   pipeline_ready?: boolean | null
   postgres_ready?: boolean | null
   models_ready?: boolean | null
@@ -354,38 +403,8 @@ export interface ScrapeReadiness {
   message: string
 }
 
-export interface SavedScrapeEntity {
-  id: string
-  dim_entity_id: number | null
-  source: "facebook" | "foodpanda"
-  source_url: string
-  display_name: string
-  max_posts: number
-  headless: boolean
-  auto_pipeline: boolean
-  created_at: string
-  updated_at: string
-  last_scraped_at: string | null
-  last_scrape_status: string | null
-  last_scrape_error: string | null
-}
-
-export interface ScrapeSchedule {
-  id: string
-  entity_id: string
-  cron_expression: string
-  timezone: string
-  active: boolean
-  created_at: string
-  updated_at: string
-  next_run: string | null
-  last_run_at: string | null
-  display_name: string | null
-  source: string | null
-}
-
 export interface ScrapeDetectResponse {
-  source: "facebook" | "foodpanda" | null
+  source: "foodpanda" | null
   entity_name: string | null
   supported: boolean
   message: string
@@ -425,10 +444,6 @@ export interface EntityDetail {
   entity_id: number
   entity_name: string
   platform: string
-  total_posts: number
-  total_reactions: number | null
-  total_shares: number | null
-  total_comments: number | null
   total_reviews: number
   positive_count: number
   negative_count: number
@@ -455,33 +470,6 @@ export interface KpiResponse {
   sentiment_health_delta: number | null
   hangry_index: number | null
   hangry_delta: number | null
-}
-
-// ---------- Social engagement (Facebook reactions) ----------
-
-export interface ReactionMix {
-  like: number
-  love: number
-  care: number
-  haha: number
-  wow: number
-  sad: number
-  angry: number
-  total_posts: number
-  incomplete_posts: number
-  positivity_ratio: number | null
-  negativity_ratio: number | null
-  haha_ratio: number | null
-}
-
-export interface EngagementTrendPoint {
-  date: string
-  total_reactions: number | null
-  total_shares: number | null
-  total_comments: number | null
-  positivity_ratio: number | null
-  negativity_ratio: number | null
-  haha_ratio: number | null
 }
 
 // ---------- Top drivers & flagged reviews ----------

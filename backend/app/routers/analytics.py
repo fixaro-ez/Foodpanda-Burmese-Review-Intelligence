@@ -9,36 +9,37 @@ from ..models.analytics import (
     AspectBreakdown,
     AspectBreakdownListResponse,
     DriverListResponse,
-    EngagementTrendListResponse,
     EntityDetailResponse,
     EntityReviewPageResponse,
     EntitySentimentListResponse,
     EntitySentimentOverview,
-    FacebookEngagement,
-    FacebookEngagementListResponse,
     FlaggedReviewListResponse,
     KpiResponse,
-    ReactionMix,
     SentimentOverview,
     SentimentTrendListResponse,
     SentimentTrendPoint,
 )
-from ..models.benchmark import BenchmarkResponse
+from ..models.benchmark import (
+    BrandBenchmarkResponse,
+    BranchBenchmarkResponse,
+    BranchPerformanceResponse,
+)
 from ..services.analytics import (
     get_aspect_breakdown,
-    get_engagement_trends,
     get_entity_aspect_summary,
     get_entity_reviews,
     get_entity_sentiment_overviews,
-    get_facebook_engagement,
     get_flagged_reviews,
     get_kpis,
-    get_reaction_mix,
     get_sentiment_overview,
     get_sentiment_trends,
     get_top_drivers,
 )
-from ..services.benchmark import get_competitor_benchmark
+from ..services.benchmark import (
+    get_brand_benchmark,
+    get_branch_benchmark,
+    get_branch_performance,
+)
 from ..services.entities import get_entity_by_id
 
 router = APIRouter()
@@ -88,16 +89,6 @@ async def sentiment_trends(
     return SentimentTrendListResponse(trends=items)
 
 
-@router.get("/engagement", response_model=FacebookEngagementListResponse)
-async def facebook_engagement(
-    entity_id: int | None = None,
-    days: int | None = DaysFilter,
-    user: AuthUser = Depends(get_current_user),
-):
-    items = await get_facebook_engagement(entity_id=entity_id, days=days)
-    return FacebookEngagementListResponse(engagement=items)
-
-
 @router.get("/kpis", response_model=KpiResponse)
 async def dashboard_kpis(
     entity_id: int | None = None,
@@ -105,25 +96,6 @@ async def dashboard_kpis(
     user: AuthUser = Depends(get_current_user),
 ):
     return await get_kpis(entity_id=entity_id, days=days)
-
-
-@router.get("/engagement/reactions", response_model=ReactionMix)
-async def reaction_mix(
-    entity_id: int | None = None,
-    days: int | None = DaysFilter,
-    user: AuthUser = Depends(get_current_user),
-):
-    return await get_reaction_mix(entity_id=entity_id, days=days)
-
-
-@router.get("/engagement/trends", response_model=EngagementTrendListResponse)
-async def engagement_trends(
-    entity_id: int | None = None,
-    days: int = Query(default=30, ge=1, le=365),
-    user: AuthUser = Depends(get_current_user),
-):
-    items = await get_engagement_trends(entity_id=entity_id, days=days)
-    return EngagementTrendListResponse(trends=items)
 
 
 @router.get("/drivers", response_model=DriverListResponse)
@@ -169,10 +141,6 @@ async def entity_detail(
         entity_id=entity.entity_id,
         entity_name=entity.entity_name,
         platform=entity.platform,
-        total_posts=overview.total_posts if overview else 0,
-        total_reactions=overview.total_reactions if overview else None,
-        total_shares=overview.total_shares if overview else None,
-        total_comments=overview.total_comments if overview else None,
         total_reviews=overview.total_reviews if overview else 0,
         positive_count=overview.positive_count if overview else 0,
         negative_count=overview.negative_count if overview else 0,
@@ -212,26 +180,61 @@ async def entity_reviews(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.get("/benchmark", response_model=BenchmarkResponse)
-async def competitor_benchmark(
+@router.get("/benchmarks/brands", response_model=BrandBenchmarkResponse)
+async def brand_benchmark(
     brand_a_id: int = Query(gt=0),
     brand_b_id: int = Query(gt=0),
     brand_a_branch_ids: list[int] | None = Query(default=None),
     brand_b_branch_ids: list[int] | None = Query(default=None),
     days: int = Query(default=30, ge=1, le=365),
     minimum_reviews: int = Query(default=30, ge=1, le=10000),
+    minimum_aspect_observations: int = Query(default=5, ge=1, le=10000),
     delta_threshold: float = Query(default=0.10, ge=0, le=1),
     user: AuthUser = Depends(get_current_user),
 ):
     try:
-        return await get_competitor_benchmark(
+        return await get_brand_benchmark(
             brand_a_id,
             brand_b_id,
             brand_a_branch_ids=brand_a_branch_ids,
             brand_b_branch_ids=brand_b_branch_ids,
             days=days,
             minimum_reviews=minimum_reviews,
+            minimum_aspect_observations=minimum_aspect_observations,
             delta_threshold=delta_threshold,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/benchmarks/branches", response_model=BranchBenchmarkResponse)
+async def branch_benchmark(
+    brand_id: int = Query(gt=0),
+    branch_ids: list[int] | None = Query(default=None),
+    days: int = Query(default=30, ge=1, le=365),
+    minimum_reviews: int = Query(default=10, ge=1, le=10000),
+    minimum_aspect_observations: int = Query(default=5, ge=1, le=10000),
+    delta_threshold: float = Query(default=0.10, ge=0, le=1),
+    user: AuthUser = Depends(get_current_user),
+):
+    try:
+        return await get_branch_benchmark(
+            brand_id,
+            branch_ids=branch_ids,
+            days=days,
+            minimum_reviews=minimum_reviews,
+            minimum_aspect_observations=minimum_aspect_observations,
+            delta_threshold=delta_threshold,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/branches/performance", response_model=BranchPerformanceResponse)
+async def branch_performance(
+    entity_id: int | None = Query(default=None, gt=0),
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=5, ge=1, le=20),
+    user: AuthUser = Depends(get_current_user),
+):
+    return await get_branch_performance(entity_id=entity_id, days=days, limit=limit)

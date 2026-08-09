@@ -1,4 +1,7 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+// Use explicit IPv4 for local development. On Windows, `localhost` may resolve
+// to ::1 first, where Docker/WSL can own port 8000 instead of the IPv4-bound
+// FastAPI process.
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
 type CachedAccessToken = { token: string; expiresAt: number }
 
 let cachedAccessToken: CachedAccessToken | null = null

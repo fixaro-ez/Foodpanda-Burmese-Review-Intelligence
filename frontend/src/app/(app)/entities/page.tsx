@@ -1,9 +1,8 @@
-"use client"
+﻿"use client"
 
 import { useState } from "react"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -19,54 +18,30 @@ import { myanmarLangProps } from "@/lib/myanmar"
 import { paginate } from "@/lib/pagination"
 import { BrandMappingSettings } from "@/components/analytics/brand-mapping-settings"
 
-type PlatformFilter = "all" | "facebook" | "foodpanda"
 const ENTITY_PAGE_SIZE = 5
 
 export default function EntitiesPage() {
   const { data, loading, error } = useEntitySentiments()
-  const [filter, setFilter] = useState<PlatformFilter>("all")
   const [requestedPage, setRequestedPage] = useState(0)
 
   const entities = data?.entities ?? []
-  const filtered = filter === "all"
-    ? entities
-    : entities.filter((e) => e.platform.toLowerCase() === filter)
-  const pagination = paginate(filtered, requestedPage, ENTITY_PAGE_SIZE)
-
-  const changeFilter = (nextFilter: PlatformFilter) => {
-    setFilter(nextFilter)
-    setRequestedPage(0)
-  }
+  const pagination = paginate(entities, requestedPage, ENTITY_PAGE_SIZE)
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Entities</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Branches</h1>
         <p className="text-muted-foreground">
-          Manage tracked Facebook pages and Foodpanda shops.
+          Review Foodpanda branch evidence and maintain brand membership.
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>All Entities</CardTitle>
-          <CardDescription>Facebook pages and Foodpanda shops being tracked</CardDescription>
+          <CardTitle>All branches</CardTitle>
+          <CardDescription>One branch per stable Foodpanda restaurant listing</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-2 mb-4">
-            {(["all", "facebook", "foodpanda"] as PlatformFilter[]).map((f) => (
-              <Button
-                key={f}
-                variant={filter === f ? "default" : "outline"}
-                size="sm"
-                aria-pressed={filter === f}
-                onClick={() => changeFilter(f)}
-              >
-                {f === "all" ? "All" : f === "facebook" ? "Facebook" : "Foodpanda"}
-              </Button>
-            ))}
-          </div>
-
           {loading ? (
             <div className="space-y-2">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -77,15 +52,13 @@ export default function EntitiesPage() {
             <div className="flex h-48 items-center justify-center rounded-md border border-dashed">
               <p className="text-sm text-destructive">{error}</p>
             </div>
-          ) : filtered.length > 0 ? (
+          ) : entities.length > 0 ? (
             <div className="overflow-x-auto">
               <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Entity</TableHead>
-                  <TableHead>Platform</TableHead>
-                  <TableHead className="text-right">Data</TableHead>
-                  <TableHead className="text-right">Engagement</TableHead>
+                  <TableHead>Branch</TableHead>
+                  <TableHead className="text-right">Reviews</TableHead>
                   <TableHead className="text-right">Positive %</TableHead>
                   <TableHead className="text-right">Negative %</TableHead>
                 </TableRow>
@@ -107,20 +80,8 @@ export default function EntitiesPage() {
                         {e.entity_name}
                       </Link>
                     </TableCell>
-                    <TableCell>
-                      <Badge variant={e.platform === "facebook" ? "default" : "secondary"}>
-                        {e.platform}
-                      </Badge>
-                    </TableCell>
                     <TableCell className="text-right">
-                      {e.platform === "facebook"
-                        ? `${e.total_posts.toLocaleString()} posts`
-                        : `${e.total_reviews.toLocaleString()} reviews`}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {e.platform === "facebook" && e.total_reactions != null
-                        ? `${e.total_reactions.toLocaleString()} reactions`
-                        : "—"}
+                      {e.total_reviews.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right text-sentiment-positive-foreground">
                       {e.positive_ratio != null
@@ -174,7 +135,7 @@ export default function EntitiesPage() {
           ) : (
             <div className="flex h-48 items-center justify-center rounded-md border border-dashed">
               <p className="text-sm text-muted-foreground">
-                {filter === "all" ? "No entities found" : `No ${filter} entities found`}
+                No Foodpanda branches found
               </p>
             </div>
           )}

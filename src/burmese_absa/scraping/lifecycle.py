@@ -23,7 +23,6 @@ from ._config import (
     CONTENTS_COLLECTION,
     DB_NAME,
     FEEDBACKS_COLLECTION,
-    LIFECYCLE_DAYS,
     MONGO_URI,
 )
 from .storage import session_data
@@ -49,22 +48,21 @@ def save_content_obj_to_mongo(db, content_obj):
         return {'contents_upserted': 0, 'contents_modified': 0, 'feedbacks_upserted': 0, 'feedbacks_modified': 0}
 
     feedbacks = content_obj.get('feedbacks', [])
+    diagnostics = content_obj.get("review_diagnostics", {})
     content_doc = {
         "source_type": content_obj.get("source_type", ""),
         "entity_name": content_obj.get("entity_name", ""),
         "source_content_id": content_id,
-        "title_or_post": content_obj.get("title_or_post", ""),
         "overall_rating": content_obj.get("overall_rating"),
-        "review_diagnostics": content_obj.get("review_diagnostics", {}),
+        "review_diagnostics": diagnostics,
         "last_updated_at": now,
-        "comment_count": len(feedbacks),
-        "feedback_count": len(feedbacks),
+        "platform_entity_key": content_obj.get("platform_entity_key"),
+        "vendor_code": content_obj.get("vendor_code"),
     }
-    diagnostics = content_obj.get("review_diagnostics", {})
     if diagnostics.get("canonical_shop_url"):
-        content_doc["page_url"] = diagnostics["canonical_shop_url"]
+        content_doc["canonical_url"] = diagnostics["canonical_shop_url"]
     elif diagnostics.get("final_url"):
-        content_doc["page_url"] = diagnostics["final_url"]
+        content_doc["canonical_url"] = diagnostics["final_url"]
 
     content_result = db[CONTENTS_COLLECTION].update_one(
         {"_id": content_id},
@@ -83,22 +81,26 @@ def save_content_obj_to_mongo(db, content_obj):
         feedback_date = parse_scraped_datetime(
             fb.get("timestamp") or fb.get("feedback_date"), fallback=now)
         raw_text = fb.get("raw_text") or fb.get("text") or ""
-        feedback_ops.append(UpdateOne(
-            {"_id": feedback_id},
-            {"$set": {
+        feedback_doc = {
                 "content_id": content_id,
                 "entity_name": content_obj.get("entity_name", ""),
                 "source_type": content_obj.get("source_type", ""),
+                "platform_entity_key": content_obj.get("platform_entity_key"),
+                "vendor_code": content_obj.get("vendor_code"),
                 "source_feedback_id": fb.get("source_feedback_id", feedback_id),
                 "platform_review_id": fb.get("platform_review_id", ""),
                 "source": fb.get("source", ""),
                 "author": fb.get("author", "Unknown"),
                 "raw_text": raw_text,
-                "rating": fb.get("rating"),
                 "raw_timestamp": fb.get("raw_timestamp", ""),
                 "feedback_date": feedback_date,
                 "scraped_at": now,
-            }},
+        }
+        if fb.get("rating") is not None:
+            feedback_doc["rating"] = fb["rating"]
+        feedback_ops.append(UpdateOne(
+            {"_id": feedback_id},
+            {"$set": feedback_doc},
             upsert=True,
         ))
 
@@ -146,56 +148,39 @@ def get_db():
 
 
 def ensure_mongo_indexes(db):
-    """Create the indexes used by lifecycle, source scoping, and feedback lookup."""
+    """Create stable branch and review lookup indexes."""
     try:
-        db[CONTENTS_COLLECTION].create_index(
-            [("page_url", 1), ("lifecycle_status", 1), ("expires_at", 1)]
-        )
+        db[CONTENTS_COLLECTION].create_index("platform_entity_key", unique=True, sparse=True)
+        db[CONTENTS_COLLECTION].create_index("canonical_url", sparse=True)
         db[CONTENTS_COLLECTION].create_index([("source_type", 1), ("entity_name", 1)])
-        db[CONTENTS_COLLECTION].create_index(
-            [("source_type", 1), ("content_hash", 1)],
-            sparse=True,
-        )
         db[FEEDBACKS_COLLECTION].create_index([("content_id", 1), ("feedback_date", -1)])
     except Exception as exc:
         print(f"[WARN] Mongo index creation skipped: {type(exc).__name__}: {exc}")
 
 
 def show_tracking_status_db(db):
-    """Print lifecycle and reaction-breakdown status from MongoDB."""
+    """Print Foodpanda branch and review ingestion status from MongoDB."""
     contents_col = db[CONTENTS_COLLECTION]
-    tracking_count = contents_col.count_documents({"lifecycle_status": "tracking"})
-    final_count = contents_col.count_documents({"lifecycle_status": "final"})
-    total_count = contents_col.count_documents({})
-    now = datetime.now()
+    feedbacks_col = db[FEEDBACKS_COLLECTION]
+    total_branches = contents_col.count_documents({"source_type": "foodpanda"})
+    total_reviews = feedbacks_col.count_documents({"source_type": "foodpanda"})
 
     print(f"\n{'='*60}")
-    print(f"{LIFECYCLE_DAYS}-Day Post Tracking Status (MongoDB)")
+    print("Foodpanda Review Ingestion Status (MongoDB)")
     print(f"{'='*60}")
-    print(f"   Actively Tracking: {tracking_count} posts")
-    print(f"   Finalized:         {final_count} posts")
-    print(f"   Total Tracked:     {total_count} posts")
+    print(f"   Branches: {total_branches}")
+    print(f"   Reviews:  {total_reviews}")
 
-    if total_count == 0:
-        print("\n[INFO] No content is being tracked yet.")
+    if total_branches == 0:
+        print("\n[INFO] No Foodpanda branches have been scraped yet.")
         return
 
     recent = contents_col.find().sort("last_updated_at", -1).limit(10)
-    print("\n   RECENTLY UPDATED CONTENT")
+    print("\n   RECENTLY UPDATED BRANCHES")
     for doc in recent:
-        preview = str(doc.get("title_or_post") or doc.get("_id"))[:45]
-        status = doc.get("lifecycle_status", "?")
-        scrapes = doc.get("scrape_count", 1)
-        expires_at = doc.get("expires_at")
-        if status == "tracking" and isinstance(expires_at, datetime):
-            extra = f"Days left: {max(0, (expires_at - now).days)}"
-        else:
-            extra = "archived" if status == "final" else "n/a"
-        history = doc.get("engagement_history", [])
-        latest = history[-1] if history else doc
-        total = (latest.get("reactions_breakdown") or {}).get("total")
-        reaction_status = (doc.get("reaction_diagnostics") or {}).get("status", "unknown")
-        print(f"   - [{status}] {preview}...")
-        print(f"     Scrapes: {scrapes} | {extra} | {total} reactions ({reaction_status})")
+        name = str(doc.get("entity_name") or doc.get("_id"))[:55]
+        vendor = doc.get("platform_entity_key") or doc.get("vendor_code") or "unknown"
+        reviews = doc.get("feedback_count", doc.get("comment_count", 0))
+        print(f"   - {name} | vendor {vendor} | {reviews} reviews")
 
     print(f"\n{'='*60}")

@@ -28,7 +28,8 @@ class EtlHealthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(nodes["postgresql"].status, "unavailable")
         self.assertIn("postgres offline", nodes["postgresql"].error)
         self.assertEqual(result.overall_status, "unavailable")
-        self.assertEqual(len(result.loads), 3)
+        self.assertEqual(len(result.loads), 1)
+        self.assertEqual(result.loads[0].table, "fact_review_absa_results")
 
 
 if __name__ == "__main__":

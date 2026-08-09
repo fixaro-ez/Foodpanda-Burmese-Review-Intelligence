@@ -17,7 +17,7 @@ const FILTER_ASPECTS = new Set([
  */
 
 export const DEFAULT_DAYS = 30
-export const DATE_RANGE_PRESETS = [7, 30, 90] as const
+export const DATE_RANGE_PRESETS = [30, 90, 120, 180] as const
 export const FILTER_PARAM_KEYS = ["entity", "days", "aspect"] as const
 
 export interface FilterValues {

@@ -711,14 +711,14 @@ export function ChatWorkspace() {
                   Ask the dataset, not a dashboard
                 </h2>
                 <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                  Compare entities, inspect sentiment trends, or break results down
-                  by ABSA aspect. Every generated query is validated as read-only.
+                  Compare branches, inspect aspect gaps, or find the reviews behind
+                  a result. Every generated query is validated as read-only.
                 </p>
                 <div className="mt-6 grid gap-2 text-left sm:grid-cols-3">
                   {[
-                    "Which entity has the most negative reviews?",
-                    "Show sentiment trends over time",
-                    "Which aspects appear most often?",
+                    "Which eligible branches perform best and worst?",
+                    "Where are the largest aspect gaps within a brand?",
+                    "Show the reviews supporting a branch result",
                   ].map((prompt) => (
                     <button
                       key={prompt}

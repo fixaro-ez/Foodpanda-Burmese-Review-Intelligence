@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { filtersFromSearchParams } from "./stores/filters.ts"
+import { DATE_RANGE_PRESETS, filtersFromSearchParams } from "./stores/filters.ts"
+
+test("date presets include the extended analysis windows", () => {
+  assert.deepEqual(DATE_RANGE_PRESETS, [30, 90, 120, 180])
+})
 
 test("URL filters clamp days and discard unknown aspects", () => {
   const highDays = filtersFromSearchParams(
@@ -10,11 +14,11 @@ test("URL filters clamp days and discard unknown aspects", () => {
   assert.deepEqual(highDays, { entityId: null, days: 365, aspect: null })
 
   const valid = filtersFromSearchParams(
-    new URLSearchParams("days=7&aspect=staff_and_service&entity=26")
+    new URLSearchParams("days=120&aspect=staff_and_service&entity=26")
   )
   assert.deepEqual(valid, {
     entityId: 26,
-    days: 7,
+    days: 120,
     aspect: "staff_and_service",
   })
 })

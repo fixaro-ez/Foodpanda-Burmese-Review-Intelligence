@@ -3,11 +3,7 @@ import test from "node:test"
 
 import { detectScrapeUrl, splitSseBuffer } from "./scrape-helpers.ts"
 
-test("auto-detects Facebook and Foodpanda targets", () => {
-  assert.deepEqual(
-    detectScrapeUrl("https://www.facebook.com/LotteriaMyanmar"),
-    { source: "facebook", name: "LotteriaMyanmar" }
-  )
+test("accepts only canonical Foodpanda restaurant targets", () => {
   assert.deepEqual(
     detectScrapeUrl(
       "https://www.foodpanda.com.mm/restaurant/a1b2/lotteria-junction-city"
@@ -15,7 +11,7 @@ test("auto-detects Facebook and Foodpanda targets", () => {
     { source: "foodpanda", name: "Lotteria Junction City" }
   )
   assert.equal(detectScrapeUrl("https://example.com/shop").source, null)
-  assert.equal(detectScrapeUrl("http://facebook.com/example").source, null)
+  assert.equal(detectScrapeUrl("http://foodpanda.com.mm/restaurant/a1b2/example").source, null)
   assert.equal(
     detectScrapeUrl(
       "https://www.foodpanda.com.mm/restaurant/abcd1234-lotteria-junction-city"

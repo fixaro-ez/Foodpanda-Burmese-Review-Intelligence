@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { User } from "@supabase/supabase-js"
 import dynamic from "next/dynamic"
+import { useRouter } from "next/navigation"
 import { Activity, Download, Menu, Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -18,14 +19,6 @@ const EtlHealthDialog = dynamic(
     ),
   { ssr: false }
 )
-const ScrapeManagerDrawer = dynamic(
-  () =>
-    import("@/components/scraping/scrape-manager-drawer").then(
-      (module) => module.ScrapeManagerDrawer
-    ),
-  { ssr: false }
-)
-
 interface HeaderProps {
   sidebarOpen: boolean
   onMenuClick: () => void
@@ -51,7 +44,7 @@ function relativeTime(value: string | null | undefined): {
 export function Header({ sidebarOpen, onMenuClick }: HeaderProps) {
   const [user, setUser] = useState<User | null>(null)
   const [healthOpen, setHealthOpen] = useState(false)
-  const [scrapeOpen, setScrapeOpen] = useState(false)
+  const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const { resolvedTheme, setTheme } = useTheme()
   const sync = useEtlHistory(1, 60_000)
@@ -76,12 +69,12 @@ export function Header({ sidebarOpen, onMenuClick }: HeaderProps) {
         event.key.toLowerCase() === "s"
       ) {
         event.preventDefault()
-        setScrapeOpen(true)
+        router.push("/scraping")
       }
     }
     window.addEventListener("keydown", handleShortcut)
     return () => window.removeEventListener("keydown", handleShortcut)
-  }, [])
+  }, [router])
 
   const initials = user?.email
     ? user.email.substring(0, 2).toUpperCase()
@@ -134,10 +127,9 @@ export function Header({ sidebarOpen, onMenuClick }: HeaderProps) {
           variant="outline"
           size="sm"
           className="h-9 gap-1.5 px-2 text-xs"
-          onClick={() => setScrapeOpen(true)}
-          aria-label="Open Scrape Manager"
-          aria-haspopup="dialog"
-          title="Scrape Manager (Cmd/Ctrl+Shift+S)"
+          onClick={() => router.push("/scraping")}
+          aria-label="Open Foodpanda scraping"
+          title="Foodpanda scraping (Cmd/Ctrl+Shift+S)"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">Scrape</span>
@@ -170,9 +162,6 @@ export function Header({ sidebarOpen, onMenuClick }: HeaderProps) {
       </div>
       {healthOpen && (
         <EtlHealthDialog open={healthOpen} onOpenChange={setHealthOpen} />
-      )}
-      {scrapeOpen && (
-        <ScrapeManagerDrawer open={scrapeOpen} onOpenChange={setScrapeOpen} />
       )}
     </header>
   )

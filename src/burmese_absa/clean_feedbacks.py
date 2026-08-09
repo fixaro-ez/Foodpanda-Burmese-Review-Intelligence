@@ -1,16 +1,13 @@
 """
 Burmese Text Cleaning Pipeline
 ──────────────────────────────
-Reads raw text from contents and feedbacks collections, applies
-Burmese-aware text cleaning, and writes cleaned output to new collections.
+Reads Foodpanda reviews, applies Burmese-aware text cleaning, and writes the
+review-only output to a separate collection.
 
-Collections:
-  - contents    → cleaned_contents   (field: title_or_post)
-  - feedbacks   → cleaned_feedbacks  (field: raw_text)
+Collection: feedbacks → cleaned_feedbacks (field: raw_text)
 
 Usage:
   python clean_feedbacks.py                           # Clean unprocessed docs
-  python clean_feedbacks.py --collection feedbacks    # One collection only
   python clean_feedbacks.py --reprocess               # Drop and re-clean all
   python clean_feedbacks.py --dry-run                 # Preview without writing
   python clean_feedbacks.py --status                  # Show cleaning stats
@@ -44,24 +41,12 @@ for _stream in (sys.stdout, sys.stderr):
 # ==========================================
 DB_NAME = "feedback_analytics"
 
-CONTENTS_COLLECTION = "contents"
 FEEDBACKS_COLLECTION = "feedbacks"
-CLEANED_CONTENTS_COLLECTION = "cleaned_contents"
 CLEANED_FEEDBACKS_COLLECTION = "cleaned_feedbacks"
 
 BATCH_SIZE = 500
 MIN_CLEAN_LENGTH = 3
 
-CONTENT_SOURCE_FIELDS = (
-    "title_or_post",
-    "entity_name",
-    "source_type",
-    "post_timestamp",
-    "reactions_breakdown",
-    "grouped_reactions",
-    "total_shares",
-    "total_comments",
-)
 FEEDBACK_SOURCE_FIELDS = (
     "raw_text",
     "content_id",
@@ -69,6 +54,8 @@ FEEDBACK_SOURCE_FIELDS = (
     "source_type",
     "feedback_date",
     "rating",
+    "platform_entity_key",
+    "vendor_code",
 )
 
 # ==========================================
@@ -361,12 +348,9 @@ def get_unprocessed_ids(original_col: str, cleaned_col: str, db) -> set[str]:
 
     Older cleaned documents have no ``source_fingerprint`` and are refreshed
     once. This fixes the previous ID-only check, which never propagated edits
-    or engagement updates after the first cleaning pass.
+    after the first cleaning pass.
     """
-    field_map = {
-        CONTENTS_COLLECTION: CONTENT_SOURCE_FIELDS,
-        FEEDBACKS_COLLECTION: FEEDBACK_SOURCE_FIELDS,
-    }
+    field_map = {FEEDBACKS_COLLECTION: FEEDBACK_SOURCE_FIELDS}
     fields = field_map.get(original_col)
     if fields is None:
         original_ids = {
@@ -392,95 +376,6 @@ def get_unprocessed_ids(original_col: str, cleaned_col: str, db) -> set[str]:
     }
 
 
-def process_contents(unprocessed_ids: set[str], db, dry_run: bool = False) -> dict[str, int]:
-    """Clean and store contents text."""
-    stats = {"processed": 0, "clean": 0, "filtered": 0, "empty": 0, "zawgyi": 0}
-
-    if not unprocessed_ids:
-        return stats
-
-    print(f"[CONTENTS] Processing {len(unprocessed_ids)} unprocessed documents...")
-
-    # Batch fetch
-    id_list = list(unprocessed_ids)
-    for i in range(0, len(id_list), BATCH_SIZE):
-        batch_ids = id_list[i:i + BATCH_SIZE]
-        docs = list(db[CONTENTS_COLLECTION].find(
-            {"_id": {"$in": batch_ids}},
-            {
-                "_id": 1, "title_or_post": 1, "entity_name": 1,
-                "source_type": 1, "post_timestamp": 1,
-                "reactions_breakdown": 1, "grouped_reactions": 1,
-                "total_shares": 1, "total_comments": 1,
-            }
-        ))
-
-        if dry_run:
-            stats["processed"] += len(docs)
-            continue
-
-        ops = []
-        for doc in docs:
-            raw_text = doc.get("title_or_post", "")
-            result = clean_text(raw_text)
-
-            # Detect platform from source_type
-            source_type = doc.get("source_type", "")
-            if source_type == "Platform":
-                platform = "foodpanda"
-            else:
-                platform = "facebook"
-
-            cleaned_doc = {
-                "_id": doc["_id"],
-                "source_id": doc["_id"],
-                "source_fingerprint": source_fingerprint(
-                    doc, CONTENT_SOURCE_FIELDS
-                ),
-                "entity_name": doc.get("entity_name", ""),
-                "platform": platform,
-                "post_timestamp": doc.get("post_timestamp"),
-                **result,
-                "cleaned_at": datetime.now(),
-            }
-
-            # Add engagement metrics for Facebook posts
-            if platform == "facebook":
-                reactions = doc.get("reactions_breakdown", {}) or {}
-                grouped = doc.get("grouped_reactions", {}) or {}
-
-                cleaned_doc["total_reactions"] = reactions.get("total")
-                cleaned_doc["like_count"] = reactions.get("like")
-                cleaned_doc["love_count"] = reactions.get("love")
-                cleaned_doc["haha_count"] = reactions.get("haha")
-                cleaned_doc["sad_count"] = reactions.get("sad")
-                cleaned_doc["angry_count"] = reactions.get("angry")
-                cleaned_doc["care_count"] = reactions.get("care")
-                cleaned_doc["wow_count"] = reactions.get("wow")
-                cleaned_doc["shares_count"] = doc.get("total_shares")
-                cleaned_doc["comments_count"] = doc.get("total_comments")
-                cleaned_doc["positivity_ratio"] = grouped.get("positivity_ratio")
-                cleaned_doc["negativity_ratio"] = grouped.get("negativity_ratio")
-
-            # Upsert into cleaned collection
-            ops.append(UpdateOne(
-                {"_id": doc["_id"]},
-                {"$set": cleaned_doc},
-                upsert=True
-            ))
-
-            stats["processed"] += 1
-            stats[result["cleaning_status"]] += 1
-            if result["encoding_source"] == "zawgyi":
-                stats["zawgyi"] += 1
-
-        if ops:
-            db[CLEANED_CONTENTS_COLLECTION].bulk_write(ops, ordered=False)
-            print(f"  Batch {i // BATCH_SIZE + 1}: wrote {len(ops)} docs")
-
-    return stats
-
-
 def process_feedbacks(unprocessed_ids: set[str], db, dry_run: bool = False) -> dict[str, int]:
     """Clean and store feedbacks text."""
     stats = {"processed": 0, "clean": 0, "filtered": 0, "empty": 0, "zawgyi": 0}
@@ -499,7 +394,9 @@ def process_feedbacks(unprocessed_ids: set[str], db, dry_run: bool = False) -> d
             {
                 "_id": 1, "raw_text": 1, "content_id": 1,
                 "entity_name": 1, "source_type": 1,
-                "feedback_date": 1, "rating": 1
+                "feedback_date": 1, "rating": 1,
+                "platform_entity_key": 1, "vendor_code": 1,
+                "review_diagnostics": 1,
             }
         ))
 
@@ -512,15 +409,12 @@ def process_feedbacks(unprocessed_ids: set[str], db, dry_run: bool = False) -> d
             raw_text = doc.get("raw_text", "")
             result = clean_text(raw_text)
 
-            # Detect platform from _id or content_id prefix
-            doc_id = str(doc.get("_id", ""))
-            content_id = str(doc.get("content_id", ""))
-            if doc_id.startswith("fp_") or content_id.startswith("fp_"):
-                platform = "foodpanda"
-            elif doc_id.startswith("fb_") or content_id.startswith("fb_"):
-                platform = "facebook"
-            else:
-                platform = "unknown"
+            platform = "foodpanda"
+            diagnostics = doc.get("review_diagnostics") or {}
+            branch_key = (
+                doc.get("platform_entity_key") or doc.get("vendor_code")
+                or diagnostics.get("vendor_code")
+            )
 
             # Handle rating: convert string "None" to actual None
             rating = doc.get("rating")
@@ -536,6 +430,8 @@ def process_feedbacks(unprocessed_ids: set[str], db, dry_run: bool = False) -> d
                 "content_id": doc.get("content_id"),
                 "entity_name": doc.get("entity_name", ""),
                 "platform": platform,
+                "platform_entity_key": branch_key,
+                "vendor_code": branch_key,
                 "feedback_timestamp": doc.get("feedback_date"),
                 "rating": rating,
                 **result,
@@ -562,15 +458,12 @@ def process_feedbacks(unprocessed_ids: set[str], db, dry_run: bool = False) -> d
 
 
 def show_status(db):
-    """Display cleaning statistics for both collections."""
+    """Display Foodpanda review cleaning statistics."""
     print("\n" + "=" * 60)
     print("CLEANING STATUS")
     print("=" * 60)
 
-    for orig, cleaned in [
-        (CONTENTS_COLLECTION, CLEANED_CONTENTS_COLLECTION),
-        (FEEDBACKS_COLLECTION, CLEANED_FEEDBACKS_COLLECTION),
-    ]:
+    for orig, cleaned in [(FEEDBACKS_COLLECTION, CLEANED_FEEDBACKS_COLLECTION)]:
         orig_count = db[orig].count_documents({})
         cleaned_count = db[cleaned].count_documents({})
         unprocessed = orig_count - cleaned_count
@@ -601,12 +494,6 @@ def show_status(db):
 def main():
     parser = argparse.ArgumentParser(description="Burmese Text Cleaning Pipeline")
     parser.add_argument(
-        "--collection",
-        choices=["contents", "feedbacks", "both"],
-        default="both",
-        help="Which collection to clean (default: both)"
-    )
-    parser.add_argument(
         "--reprocess",
         action="store_true",
         help="Drop cleaned collections and re-clean all documents"
@@ -631,12 +518,8 @@ def main():
 
     if args.reprocess:
         print("[WARN] Dropping cleaned collections for reprocessing...")
-        if args.collection in ("contents", "both"):
-            db[CLEANED_CONTENTS_COLLECTION].drop()
-            print(f"  Dropped {CLEANED_CONTENTS_COLLECTION}")
-        if args.collection in ("feedbacks", "both"):
-            db[CLEANED_FEEDBACKS_COLLECTION].drop()
-            print(f"  Dropped {CLEANED_FEEDBACKS_COLLECTION}")
+        db[CLEANED_FEEDBACKS_COLLECTION].drop()
+        print(f"  Dropped {CLEANED_FEEDBACKS_COLLECTION}")
 
     # Check myanmar-tools availability
     if not HAS_MYANMAR_TOOLS:
@@ -645,23 +528,13 @@ def main():
 
     total_stats = {"processed": 0, "clean": 0, "filtered": 0, "empty": 0, "zawgyi": 0}
 
-    if args.collection in ("contents", "both"):
-        unprocessed = get_unprocessed_ids(CONTENTS_COLLECTION, CLEANED_CONTENTS_COLLECTION, db)
-        if not unprocessed:
-            print(f"[CONTENTS] No unprocessed documents found.")
-        else:
-            stats = process_contents(unprocessed, db, dry_run=args.dry_run)
-            for k in total_stats:
-                total_stats[k] += stats[k]
-
-    if args.collection in ("feedbacks", "both"):
-        unprocessed = get_unprocessed_ids(FEEDBACKS_COLLECTION, CLEANED_FEEDBACKS_COLLECTION, db)
-        if not unprocessed:
-            print(f"[FEEDBACKS] No unprocessed documents found.")
-        else:
-            stats = process_feedbacks(unprocessed, db, dry_run=args.dry_run)
-            for k in total_stats:
-                total_stats[k] += stats[k]
+    unprocessed = get_unprocessed_ids(FEEDBACKS_COLLECTION, CLEANED_FEEDBACKS_COLLECTION, db)
+    if not unprocessed:
+        print("[FEEDBACKS] No unprocessed documents found.")
+    else:
+        stats = process_feedbacks(unprocessed, db, dry_run=args.dry_run)
+        for k in total_stats:
+            total_stats[k] += stats[k]
 
     if args.dry_run:
         print(f"\n[DRY RUN] Would process {total_stats['processed']} documents total.")

@@ -1,311 +1,409 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import unicodedata
 from typing import Any
 
 from ..database import get_pool
 from ..models.benchmark import (
     BenchmarkAspectCell,
     BenchmarkBrand,
-    BenchmarkFilterSummary,
+    BenchmarkBranch,
     BenchmarkInsight,
-    BenchmarkMeta,
-    BenchmarkResponse,
+    BenchmarkThresholds,
+    BranchBenchmarkMeta,
+    BranchBenchmarkResponse,
+    BranchAspectCell,
+    BranchInsight,
+    BranchPerformanceItem,
+    BranchPerformanceResponse,
+    BrandBenchmarkMeta,
+    BrandBenchmarkResponse,
     BrandSelection,
 )
+from ..models.brands import Brand
 from .brands import list_brands
 
-BENCHMARK_MIN_REVIEWS = 30
-BENCHMARK_DELTA_THRESHOLD = 0.10
 
-BENCHMARK_ASSUMPTIONS = [
-    "A brand combines its one mapped Facebook page with the selected mapped Foodpanda branches.",
-    "Facebook weighted engagement is (reactions + 2x comments + 3x shares) x (1 + 0.20x positive engagement ratio - 0.20x negative engagement ratio).",
-    "Facebook share uses weighted engagement from every page post in the selected range; posting volume is shown separately.",
-    "Foodpanda share is each brand's share of distinct Foodpanda reviews in the selected range.",
-    "Combined share of voice is 50% Facebook weighted-engagement share plus 50% Foodpanda review-volume share. It is unavailable if either channel has no observations.",
-    "Aspect net sentiment is (positive - negative) / all Foodpanda ABSA observations for that aspect.",
-    "A brand needs 30 distinct Foodpanda reviews across its selected branches; below-threshold sentiment and head-to-head conclusions are suppressed.",
+ASSUMPTIONS = [
+    "Review count uses distinct feedback IDs; multi-aspect rows do not multiply the sample.",
+    "Net aspect sentiment is (positive observations - negative observations) / classified observations; neutral remains in the denominator.",
+    "Review share is limited to the selected comparison set; it does not measure market coverage.",
+    "Low-volume results remain visible, but ranks and advantage claims are suppressed.",
 ]
 
 
 def validate_brand_selection(brand_a_id: int, brand_b_id: int) -> tuple[int, int]:
-    if brand_a_id <= 0 or brand_b_id <= 0:
-        raise ValueError("Brand IDs must be positive integers.")
     if brand_a_id == brand_b_id:
         raise ValueError("Choose two different brands.")
     return brand_a_id, brand_b_id
 
 
-def _resolve_branches(brand, selected: list[int] | None) -> list[int]:
-    mapped = [shop.entity_id for shop in brand.foodpanda_shops]
-    chosen = list(dict.fromkeys(selected or mapped))
-    if not chosen:
-        raise ValueError(f"{brand.brand_name} has no selected Foodpanda branches.")
-    invalid = [entity_id for entity_id in chosen if entity_id not in mapped]
-    if invalid:
-        raise ValueError(
-            f"Foodpanda branches are not mapped to {brand.brand_name}: "
-            f"{', '.join(map(str, invalid))}."
-        )
-    return chosen
-
-
-def _row_value(row: Any, key: str, default: Any = None) -> Any:
-    try:
-        value = row[key]
-    except (KeyError, TypeError):
-        return default
-    return default if value is None else value
-
-
-
-def _net_sentiment(positive: float, negative: float, total: float) -> float | None:
-    if total <= 0:
+def _net(row: Any) -> float | None:
+    observations = int(row["observation_count"] or 0)
+    if observations == 0:
         return None
-    return round((positive - negative) / total, 4)
+    return round((int(row["positive_count"] or 0) - int(row["negative_count"] or 0)) / observations, 4)
 
 
-async def get_competitor_benchmark(
+def _warning(review_count: int, minimum_reviews: int) -> str | None:
+    if review_count >= minimum_reviews:
+        return None
+    return f"Needs {minimum_reviews - review_count} more distinct reviews before ranking or claims."
+
+
+def _normalized_name(value: str) -> str:
+    return unicodedata.normalize("NFKC", value).strip().casefold()
+
+
+def _select_branches(brand: Brand, requested: list[int] | None) -> list[int]:
+    mapped = [branch.entity_id for branch in brand.branches]
+    selected = mapped if requested is None else requested
+    if len(selected) != len(set(selected)):
+        raise ValueError("Duplicate branch IDs are not allowed.")
+    if not selected:
+        raise ValueError(f"{brand.brand_name} has no selected branches.")
+    unknown = [entity_id for entity_id in selected if entity_id not in mapped]
+    if unknown:
+        raise ValueError(
+            f"Branches {', '.join(map(str, unknown))} are not mapped to {brand.brand_name}."
+        )
+    return selected
+
+
+def _brand_lookup(brands: list[Brand], ids: tuple[int, ...]) -> list[Brand]:
+    by_id = {brand.brand_id: brand for brand in brands}
+    missing = [brand_id for brand_id in ids if brand_id not in by_id]
+    if missing:
+        raise ValueError(f"Unknown brand IDs: {', '.join(map(str, missing))}.")
+    return [by_id[brand_id] for brand_id in ids]
+
+
+def _aspect_insights(
+    cells: list[BenchmarkAspectCell],
+    owner_ids: list[int],
+    eligible_owners: set[int],
+    delta_threshold: float,
+) -> list[BenchmarkInsight]:
+    by_aspect: dict[str, dict[int, BenchmarkAspectCell]] = defaultdict(dict)
+    for cell in cells:
+        by_aspect[cell.aspect][cell.owner_id] = cell
+    insights: list[BenchmarkInsight] = []
+    for aspect, owners in sorted(by_aspect.items()):
+        candidates = [
+            owners[owner_id] for owner_id in owner_ids
+            if owner_id in owners
+            and owner_id in eligible_owners
+            and owners[owner_id].eligible
+            and owners[owner_id].net_aspect_sentiment is not None
+        ]
+        if len(candidates) < 2:
+            continue
+        leader = max(candidates, key=lambda cell: (cell.net_aspect_sentiment, -cell.owner_id))
+        laggard = min(candidates, key=lambda cell: (cell.net_aspect_sentiment, cell.owner_id))
+        delta = round(float(leader.net_aspect_sentiment) - float(laggard.net_aspect_sentiment), 4)
+        if delta >= delta_threshold:
+            insights.append(BenchmarkInsight(
+                kind="advantage", aspect=aspect, leader_id=leader.owner_id,
+                laggard_id=laggard.owner_id, delta=delta,
+            ))
+    return insights
+
+
+async def get_brand_benchmark(
     brand_a_id: int,
     brand_b_id: int,
     *,
     brand_a_branch_ids: list[int] | None = None,
     brand_b_branch_ids: list[int] | None = None,
     days: int = 30,
-    minimum_reviews: int = BENCHMARK_MIN_REVIEWS,
-    delta_threshold: float = BENCHMARK_DELTA_THRESHOLD,
-) -> BenchmarkResponse:
+    minimum_reviews: int = 30,
+    minimum_aspect_observations: int = 5,
+    delta_threshold: float = 0.10,
+) -> BrandBenchmarkResponse:
     selected_ids = validate_brand_selection(brand_a_id, brand_b_id)
-    brand_map = {brand.brand_id: brand for brand in await list_brands()}
-    missing = [brand_id for brand_id in selected_ids if brand_id not in brand_map]
-    if missing:
-        raise ValueError(f"Unknown brand IDs: {', '.join(map(str, missing))}.")
-    selected_brands = [brand_map[brand_id] for brand_id in selected_ids]
-    branches = {
-        brand_a_id: _resolve_branches(selected_brands[0], brand_a_branch_ids),
-        brand_b_id: _resolve_branches(selected_brands[1], brand_b_branch_ids),
-    }
-    fb_brand_ids = list(selected_ids)
-    fb_entity_ids = [brand.facebook_entity.entity_id for brand in selected_brands]
-    flat_brand_ids = [
-        brand_id for brand_id in selected_ids for _ in branches[brand_id]
+    selected_brands = _brand_lookup(await list_brands(), selected_ids)
+    selections = [
+        _select_branches(selected_brands[0], brand_a_branch_ids),
+        _select_branches(selected_brands[1], brand_b_branch_ids),
     ]
-    flat_shop_ids = [
-        shop_id for brand_id in selected_ids for shop_id in branches[brand_id]
-    ]
+    all_branch_ids = [entity_id for subset in selections for entity_id in subset]
 
+    aggregate_sql = """
+        SELECT bridge.brand_id,
+               COUNT(DISTINCT fra.feedback_id)::int AS review_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL)::int AS observation_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Positive')::int AS positive_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Negative')::int AS negative_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Neutral')::int AS neutral_count,
+               AVG(fra.confidence_score) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL) AS avg_confidence
+        FROM bridge_brand_branches bridge
+        LEFT JOIN fact_review_absa_results fra ON fra.entity_id = bridge.entity_id
+          AND fra.feedback_timestamp >= NOW() - ($3::int * INTERVAL '1 day')
+        WHERE bridge.brand_id = ANY($1::int[]) AND bridge.entity_id = ANY($2::int[])
+        GROUP BY bridge.brand_id
+    """
+    aspect_sql = """
+        SELECT bridge.brand_id, fra.aspect_category AS aspect,
+               COUNT(*)::int AS observation_count,
+               COUNT(*) FILTER (WHERE fra.sentiment_label = 'Positive')::int AS positive_count,
+               COUNT(*) FILTER (WHERE fra.sentiment_label = 'Negative')::int AS negative_count,
+               COUNT(*) FILTER (WHERE fra.sentiment_label = 'Neutral')::int AS neutral_count,
+               AVG(fra.confidence_score) AS avg_confidence
+        FROM bridge_brand_branches bridge
+        JOIN fact_review_absa_results fra ON fra.entity_id = bridge.entity_id
+        WHERE bridge.brand_id = ANY($1::int[]) AND bridge.entity_id = ANY($2::int[])
+          AND fra.feedback_timestamp >= NOW() - ($3::int * INTERVAL '1 day')
+          AND fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL
+        GROUP BY bridge.brand_id, fra.aspect_category
+    """
     pool = await get_pool()
     async with pool.acquire() as conn:
-        facebook_rows = await conn.fetch(
-            """
-            WITH selected(brand_id, entity_id) AS (
-                SELECT * FROM UNNEST($1::int[], $2::int[])
-            )
-            SELECT selected.brand_id,
-                   COUNT(p.post_id)::int AS post_count,
-                   COALESCE(SUM(
-                     (
-                       COALESCE(
-                         p.total_reactions,
-                         COALESCE(p.like_count, 0) + COALESCE(p.love_count, 0)
-                         + COALESCE(p.care_count, 0) + COALESCE(p.haha_count, 0)
-                         + COALESCE(p.wow_count, 0) + COALESCE(p.sad_count, 0)
-                         + COALESCE(p.angry_count, 0)
-                       )
-                       + 2 * COALESCE(p.comments_count, 0)
-                       + 3 * COALESCE(p.shares_count, 0)
-                     ) * (
-                       1 + 0.20 * COALESCE(p.positivity_ratio, 0)
-                         - 0.20 * COALESCE(p.negativity_ratio, 0)
-                     )
-                   ), 0)::float AS weighted_engagement
-            FROM selected
-            LEFT JOIN fact_social_posts p
-              ON p.entity_id = selected.entity_id
-             AND p.post_timestamp >= CURRENT_DATE - ($3 * INTERVAL '1 day')
-            GROUP BY selected.brand_id
-            """,
-            fb_brand_ids,
-            fb_entity_ids,
-            days,
-        )
-        review_rows = await conn.fetch(
-            """
-            WITH selected(brand_id, entity_id) AS (
-                SELECT * FROM UNNEST($1::int[], $2::int[])
-            )
-            SELECT selected.brand_id,
-                   COUNT(DISTINCT r.feedback_id)::int AS review_count,
-                   COUNT(r.result_id)::int AS observation_count,
-                   COUNT(*) FILTER (WHERE r.sentiment_label = 'Positive')::int
-                     AS positive_count,
-                   COUNT(*) FILTER (WHERE r.sentiment_label = 'Negative')::int
-                     AS negative_count
-            FROM selected
-            LEFT JOIN fact_review_absa_results r
-              ON r.entity_id = selected.entity_id
-             AND r.feedback_timestamp >= CURRENT_DATE - ($3 * INTERVAL '1 day')
-            GROUP BY selected.brand_id
-            """,
-            flat_brand_ids,
-            flat_shop_ids,
-            days,
-        )
-        aspect_rows = await conn.fetch(
-            """
-            WITH selected(brand_id, entity_id) AS (
-                SELECT * FROM UNNEST($1::int[], $2::int[])
-            )
-            SELECT selected.brand_id, r.aspect_category AS aspect,
-                   COUNT(*)::int AS observation_count,
-                   COUNT(*) FILTER (WHERE r.sentiment_label = 'Positive')::int
-                     AS positive_count,
-                   COUNT(*) FILTER (WHERE r.sentiment_label = 'Negative')::int
-                     AS negative_count,
-                   COUNT(*) FILTER (WHERE r.sentiment_label = 'Neutral')::int
-                     AS neutral_count
-            FROM selected
-            JOIN fact_review_absa_results r ON r.entity_id = selected.entity_id
-            WHERE r.feedback_timestamp >= CURRENT_DATE - ($3 * INTERVAL '1 day')
-              AND r.aspect_category IS NOT NULL
-              AND r.aspect_category <> 'no_aspect'
-            GROUP BY selected.brand_id, r.aspect_category
-            ORDER BY r.aspect_category, selected.brand_id
-            """,
-            flat_brand_ids,
-            flat_shop_ids,
-            days,
-        )
+        aggregate_rows = await conn.fetch(aggregate_sql, list(selected_ids), all_branch_ids, days)
+        aspect_rows = await conn.fetch(aspect_sql, list(selected_ids), all_branch_ids, days)
 
-    fb_stats = {int(row["brand_id"]): row for row in facebook_rows}
-    review_stats = {int(row["brand_id"]): row for row in review_rows}
-    review_counts = {
-        brand_id: int(_row_value(review_stats.get(brand_id, {}), "review_count", 0))
-        for brand_id in selected_ids
-    }
-    eligibility = {
-        brand_id: count >= minimum_reviews
-        for brand_id, count in review_counts.items()
-    }
-    fb_total = sum(
-        float(_row_value(fb_stats.get(brand_id, {}), "weighted_engagement", 0))
-        for brand_id in selected_ids
+    aggregate_by_id = {int(row["brand_id"]): row for row in aggregate_rows}
+    total_reviews = sum(int(row["review_count"] or 0) for row in aggregate_rows)
+    metrics: list[BenchmarkBrand] = []
+    eligible_ids: set[int] = set()
+    for brand, branch_ids in zip(selected_brands, selections, strict=True):
+        row = aggregate_by_id.get(brand.brand_id, {
+            "review_count": 0, "observation_count": 0, "positive_count": 0,
+            "negative_count": 0, "neutral_count": 0, "avg_confidence": None,
+        })
+        reviews = int(row["review_count"] or 0)
+        eligible = reviews >= minimum_reviews
+        if eligible:
+            eligible_ids.add(brand.brand_id)
+        metrics.append(BenchmarkBrand(
+            brand_id=brand.brand_id,
+            brand_name=brand.brand_name,
+            branch_entity_ids=branch_ids,
+            review_count=reviews,
+            observation_count=int(row["observation_count"] or 0),
+            positive_count=int(row["positive_count"] or 0),
+            negative_count=int(row["negative_count"] or 0),
+            neutral_count=int(row["neutral_count"] or 0),
+            net_aspect_sentiment=_net(row),
+            review_share=round(reviews / total_reviews, 4) if total_reviews else 0.0,
+            avg_confidence=round(float(row["avg_confidence"]), 4) if row["avg_confidence"] is not None else None,
+            eligible=eligible,
+            warning=_warning(reviews, minimum_reviews),
+        ))
+
+    aspects = [
+        BenchmarkAspectCell(
+            owner_id=int(row["brand_id"]), aspect=row["aspect"],
+            observation_count=int(row["observation_count"]),
+            positive_count=int(row["positive_count"]), negative_count=int(row["negative_count"]),
+            neutral_count=int(row["neutral_count"]), net_aspect_sentiment=_net(row),
+            avg_confidence=round(float(row["avg_confidence"]), 4) if row["avg_confidence"] is not None else None,
+            eligible=int(row["observation_count"]) >= minimum_aspect_observations,
+        ) for row in aspect_rows
+    ]
+    thresholds = BenchmarkThresholds(
+        minimum_reviews=minimum_reviews,
+        minimum_aspect_observations=minimum_aspect_observations,
+        delta_threshold=delta_threshold,
     )
-    review_total = sum(review_counts.values())
-    channel_shares_available = fb_total > 0 and review_total > 0
-
-    brands: list[BenchmarkBrand] = []
-    for brand in selected_brands:
-        brand_id = brand.brand_id
-        fb_row = fb_stats.get(brand_id, {})
-        review_row = review_stats.get(brand_id, {})
-        weighted = float(_row_value(fb_row, "weighted_engagement", 0))
-        facebook_share = round(weighted / fb_total, 4) if fb_total else None
-        foodpanda_share = (
-            round(review_counts[brand_id] / review_total, 4) if review_total else None
+    brand_gaps = _aspect_insights(aspects, list(selected_ids), eligible_ids, delta_threshold)
+    brand_insights = [
+        BenchmarkInsight(
+            kind=kind,
+            aspect=gap.aspect,
+            leader_id=gap.leader_id,
+            laggard_id=gap.laggard_id,
+            delta=gap.delta,
         )
-        net = _net_sentiment(
-            int(_row_value(review_row, "positive_count", 0)),
-            int(_row_value(review_row, "negative_count", 0)),
-            int(_row_value(review_row, "observation_count", 0)),
-        )
-        brands.append(
-            BenchmarkBrand(
-                brand_id=brand_id,
-                brand_name=brand.brand_name,
-                facebook_entity_id=brand.facebook_entity.entity_id,
-                foodpanda_entity_ids=branches[brand_id],
-                review_count=review_counts[brand_id],
-                eligible=eligibility[brand_id],
-                facebook_post_count=int(_row_value(fb_row, "post_count", 0)),
-                facebook_weighted_engagement=round(weighted, 4),
-                facebook_share=facebook_share,
-                foodpanda_share=foodpanda_share,
-                combined_share_of_voice=(
-                    round(0.5 * facebook_share + 0.5 * foodpanda_share, 4)
-                    if facebook_share is not None and foodpanda_share is not None
-                    else None
-                ),
-                net_sentiment=net if eligibility[brand_id] else None,
-                warning=(
-                    None
-                    if eligibility[brand_id]
-                    else f"{review_counts[brand_id]} reviews; {minimum_reviews} required."
-                ),
-            )
-        )
-
-    aspects: list[BenchmarkAspectCell] = []
-    aspect_values: dict[tuple[int, str], float] = {}
-    for row in aspect_rows:
-        brand_id = int(row["brand_id"])
-        total = int(row["observation_count"])
-        net = _net_sentiment(
-            int(row["positive_count"]), int(row["negative_count"]), total
-        )
-        if eligibility[brand_id] and net is not None:
-            aspect_values[(brand_id, row["aspect"])] = net
-        aspects.append(
-            BenchmarkAspectCell(
-                brand_id=brand_id,
-                aspect=row["aspect"],
-                observation_count=total,
-                positive_count=int(row["positive_count"]),
-                negative_count=int(row["negative_count"]),
-                neutral_count=int(row["neutral_count"]),
-                net_sentiment=net if eligibility[brand_id] else None,
-                eligible=eligibility[brand_id],
-            )
-        )
-
-    insights: list[BenchmarkInsight] = []
-    if all(eligibility.values()):
-        compared_aspects = sorted(
-            {
-                aspect
-                for bid, aspect in aspect_values
-                if bid == brand_a_id and (brand_b_id, aspect) in aspect_values
-            }
-        )
-        for aspect in compared_aspects:
-            delta = round(
-                aspect_values[(brand_a_id, aspect)]
-                - aspect_values[(brand_b_id, aspect)],
-                4,
-            )
-            if abs(delta) >= delta_threshold:
-                insights.append(
-                    BenchmarkInsight(
-                        kind="advantage" if delta > 0 else "vulnerability",
-                        aspect=aspect,
-                        primary_brand_id=brand_a_id,
-                        competitor_brand_id=brand_b_id,
-                        delta=delta,
-                    )
-                )
-    insights.sort(key=lambda item: abs(item.delta), reverse=True)
-    eligible_count = sum(eligibility.values())
-    return BenchmarkResponse(
-        brands=brands,
+        for gap in brand_gaps
+        for kind in ("advantage", "vulnerability")
+    ]
+    return BrandBenchmarkResponse(
+        brands=metrics,
         aspects=aspects,
-        insights=insights,
-        meta=BenchmarkMeta(
-            filters=BenchmarkFilterSummary(
-                brands=[
-                    BrandSelection(
-                        brand_id=brand_id,
-                        foodpanda_entity_ids=branches[brand_id],
-                    )
-                    for brand_id in selected_ids
-                ],
-                days=days,
-            ),
-            minimum_reviews=minimum_reviews,
-            delta_threshold=delta_threshold,
-            sufficient_data=eligible_count == 2,
-            eligible_brand_count=eligible_count,
-            channel_shares_available=channel_shares_available,
-            assumptions=BENCHMARK_ASSUMPTIONS,
+        insights=brand_insights,
+        meta=BrandBenchmarkMeta(
+            selections=[
+                BrandSelection(brand_id=brand.brand_id, branch_entity_ids=branch_ids)
+                for brand, branch_ids in zip(selected_brands, selections, strict=True)
+            ],
+            days=days, thresholds=thresholds, eligible_count=len(eligible_ids),
+            assumptions=ASSUMPTIONS,
         ),
+    )
+
+
+async def get_branch_benchmark(
+    brand_id: int,
+    *,
+    branch_ids: list[int] | None = None,
+    days: int = 30,
+    minimum_reviews: int = 10,
+    minimum_aspect_observations: int = 5,
+    delta_threshold: float = 0.10,
+) -> BranchBenchmarkResponse:
+    brand = _brand_lookup(await list_brands(), (brand_id,))[0]
+    selected = _select_branches(brand, branch_ids)
+    if len(selected) < 2:
+        raise ValueError("Select at least two branches for comparison.")
+    aggregate_sql = """
+        SELECT e.entity_id, e.entity_name,
+               COUNT(DISTINCT fra.feedback_id)::int AS review_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL)::int AS observation_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Positive')::int AS positive_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Negative')::int AS negative_count,
+               COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Neutral')::int AS neutral_count,
+               AVG(fra.confidence_score) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL) AS avg_confidence
+        FROM dim_entities e
+        LEFT JOIN fact_review_absa_results fra ON fra.entity_id = e.entity_id
+          AND fra.feedback_timestamp >= NOW() - ($2::int * INTERVAL '1 day')
+        WHERE e.entity_id = ANY($1::int[])
+        GROUP BY e.entity_id, e.entity_name
+    """
+    aspect_sql = """
+        SELECT fra.entity_id, fra.aspect_category AS aspect, COUNT(*)::int AS observation_count,
+               COUNT(*) FILTER (WHERE fra.sentiment_label = 'Positive')::int AS positive_count,
+               COUNT(*) FILTER (WHERE fra.sentiment_label = 'Negative')::int AS negative_count,
+               COUNT(*) FILTER (WHERE fra.sentiment_label = 'Neutral')::int AS neutral_count,
+               AVG(fra.confidence_score) AS avg_confidence
+        FROM fact_review_absa_results fra
+        WHERE fra.entity_id = ANY($1::int[])
+          AND fra.feedback_timestamp >= NOW() - ($2::int * INTERVAL '1 day')
+          AND fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL
+        GROUP BY fra.entity_id, fra.aspect_category
+    """
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(aggregate_sql, selected, days)
+        aspect_rows = await conn.fetch(aspect_sql, selected, days)
+    total_reviews = sum(int(row["review_count"] or 0) for row in rows)
+    branch_rows = []
+    for row in rows:
+        reviews = int(row["review_count"] or 0)
+        branch_rows.append({
+            "row": row, "reviews": reviews, "eligible": reviews >= minimum_reviews,
+            "net": _net(row),
+        })
+    branch_rows.sort(key=lambda item: (
+        not item["eligible"],
+        -(item["net"] if item["net"] is not None else -2.0),
+        -item["reviews"],
+        _normalized_name(str(item["row"]["entity_name"])),
+        int(item["row"]["entity_id"]),
+    ))
+    rank = 0
+    branches: list[BenchmarkBranch] = []
+    eligible_ids: set[int] = set()
+    for item in branch_rows:
+        row = item["row"]
+        if item["eligible"]:
+            rank += 1
+            row_rank = rank
+            eligible_ids.add(int(row["entity_id"]))
+        else:
+            row_rank = None
+        branches.append(BenchmarkBranch(
+            entity_id=int(row["entity_id"]), entity_name=row["entity_name"],
+            review_count=item["reviews"], observation_count=int(row["observation_count"] or 0),
+            positive_count=int(row["positive_count"] or 0), negative_count=int(row["negative_count"] or 0),
+            neutral_count=int(row["neutral_count"] or 0), net_aspect_sentiment=item["net"],
+            review_share=round(item["reviews"] / total_reviews, 4) if total_reviews else 0.0,
+            avg_confidence=round(float(row["avg_confidence"]), 4) if row["avg_confidence"] is not None else None,
+            eligible=item["eligible"], rank=row_rank,
+            warning=_warning(item["reviews"], minimum_reviews),
+        ))
+    aspects = [BranchAspectCell(
+        entity_id=int(row["entity_id"]), aspect=row["aspect"],
+        observation_count=int(row["observation_count"]), positive_count=int(row["positive_count"]),
+        negative_count=int(row["negative_count"]), neutral_count=int(row["neutral_count"]),
+        net_aspect_sentiment=_net(row),
+        avg_confidence=round(float(row["avg_confidence"]), 4) if row["avg_confidence"] is not None else None,
+        eligible=int(row["observation_count"]) >= minimum_aspect_observations,
+    ) for row in aspect_rows]
+    thresholds = BenchmarkThresholds(
+        minimum_reviews=minimum_reviews,
+        minimum_aspect_observations=minimum_aspect_observations,
+        delta_threshold=delta_threshold,
+    )
+    generic_aspects = [BenchmarkAspectCell(
+        owner_id=cell.entity_id,
+        aspect=cell.aspect,
+        observation_count=cell.observation_count,
+        positive_count=cell.positive_count,
+        negative_count=cell.negative_count,
+        neutral_count=cell.neutral_count,
+        net_aspect_sentiment=cell.net_aspect_sentiment,
+        avg_confidence=cell.avg_confidence,
+        eligible=cell.eligible,
+    ) for cell in aspects]
+    gaps = _aspect_insights(generic_aspects, selected, eligible_ids, delta_threshold)
+    branch_insights = [
+        BranchInsight(
+            kind=kind,
+            aspect=gap.aspect,
+            leader_entity_id=gap.leader_id,
+            laggard_entity_id=gap.laggard_id,
+            delta=gap.delta,
+        )
+        for gap in gaps
+        for kind in ("advantage", "vulnerability")
+    ]
+    return BranchBenchmarkResponse(
+        branches=branches, aspects=aspects,
+        insights=branch_insights,
+        meta=BranchBenchmarkMeta(
+            brand=brand, selected_branch_ids=selected, days=days, thresholds=thresholds,
+            eligible_count=len(eligible_ids), low_sample_count=len(selected) - len(eligible_ids),
+            assumptions=ASSUMPTIONS,
+        ),
+    )
+
+
+async def get_branch_performance(
+    *, entity_id: int | None = None, days: int = 30, limit: int = 5,
+) -> BranchPerformanceResponse:
+    pool = await get_pool()
+    scoped_brand_id: int | None = None
+    async with pool.acquire() as conn:
+        if entity_id is not None:
+            scoped_brand_id = await conn.fetchval(
+                "SELECT brand_id FROM bridge_brand_branches WHERE entity_id = $1", entity_id
+            )
+        rows = await conn.fetch(
+            """
+            SELECT e.entity_id, e.entity_name, b.brand_id, b.brand_name,
+                   COUNT(DISTINCT fra.feedback_id)::int AS review_count,
+                   COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL)::int AS observation_count,
+                   COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Positive')::int AS positive_count,
+                   COUNT(*) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label = 'Negative')::int AS negative_count,
+                   AVG(fra.confidence_score) FILTER (WHERE fra.aspect_category != 'no_aspect' AND fra.sentiment_label IS NOT NULL) AS avg_confidence
+            FROM bridge_brand_branches bridge
+            JOIN dim_brands b ON b.brand_id = bridge.brand_id
+            JOIN dim_entities e ON e.entity_id = bridge.entity_id
+            LEFT JOIN fact_review_absa_results fra ON fra.entity_id = e.entity_id
+              AND fra.feedback_timestamp >= NOW() - ($2::int * INTERVAL '1 day')
+            WHERE ($1::int IS NULL OR bridge.brand_id = $1)
+            GROUP BY e.entity_id, e.entity_name, b.brand_id, b.brand_name
+            """,
+            scoped_brand_id, days,
+        )
+    eligible = [row for row in rows if int(row["review_count"] or 0) >= 10]
+    eligible.sort(key=lambda row: (
+        -(_net(row) if _net(row) is not None else -2.0),
+        -int(row["review_count"] or 0), _normalized_name(str(row["entity_name"])),
+    ))
+    def item(row: Any) -> BranchPerformanceItem:
+        return BranchPerformanceItem(
+            entity_id=int(row["entity_id"]), entity_name=row["entity_name"],
+            brand_id=int(row["brand_id"]), brand_name=row["brand_name"],
+            review_count=int(row["review_count"] or 0), observation_count=int(row["observation_count"] or 0),
+            net_aspect_sentiment=_net(row),
+            avg_confidence=round(float(row["avg_confidence"]), 4) if row["avg_confidence"] is not None else None,
+        )
+    leaders = [item(row) for row in eligible[:limit]]
+    laggards = [item(row) for row in reversed(eligible[-limit:])]
+    return BranchPerformanceResponse(
+        leaders=leaders, laggards=laggards,
+        low_sample_count=len(rows) - len(eligible), minimum_reviews=10,
+        days=days, scoped_brand_id=int(scoped_brand_id) if scoped_brand_id else None,
     )

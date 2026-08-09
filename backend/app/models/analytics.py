@@ -35,10 +35,6 @@ class EntitySentimentOverview(BaseModel):
     entity_id: int
     entity_name: str
     platform: str
-    total_posts: int = 0
-    total_reactions: int | None = None
-    total_shares: int | None = None
-    total_comments: int | None = None
     total_reviews: int
     positive_count: int
     negative_count: int
@@ -46,24 +42,6 @@ class EntitySentimentOverview(BaseModel):
     positive_ratio: float | None = None
     negative_ratio: float | None = None
     avg_confidence: float | None = None
-
-
-class FacebookEngagement(BaseModel):
-    entity_id: int
-    entity_name: str
-    total_posts: int
-    total_reactions: int | None = None
-    total_shares: int | None = None
-    total_comments: int | None = None
-    avg_positivity_ratio: float | None = None
-    avg_negativity_ratio: float | None = None
-
-
-class AnalyticsDashboard(BaseModel):
-    overview: SentimentOverview
-    entity_overviews: list[EntitySentimentOverview]
-    aspect_breakdown: list[AspectBreakdown]
-    facebook_engagement: list[FacebookEngagement]
 
 
 # ---------- Wrapper models for list endpoints ----------
@@ -80,10 +58,6 @@ class AspectBreakdownListResponse(BaseModel):
 
 class SentimentTrendListResponse(BaseModel):
     trends: list[SentimentTrendPoint]
-
-
-class FacebookEngagementListResponse(BaseModel):
-    engagement: list[FacebookEngagement]
 
 
 # ---------- Dashboard KPI strip ----------
@@ -103,38 +77,6 @@ class KpiResponse(BaseModel):
     sentiment_health_delta: float | None = None  # percentage points vs prev window
     hangry_index: float | None = None  # 0-1
     hangry_delta: float | None = None  # delta vs prev window
-
-
-# ---------- Social engagement (Facebook reactions) ----------
-
-
-class ReactionMix(BaseModel):
-    like: int
-    love: int
-    care: int
-    haha: int
-    wow: int
-    sad: int
-    angry: int
-    total_posts: int
-    incomplete_posts: int
-    positivity_ratio: float | None = None
-    negativity_ratio: float | None = None
-    haha_ratio: float | None = None
-
-
-class EngagementTrendPoint(BaseModel):
-    date: str
-    total_reactions: int | None = None
-    total_shares: int | None = None
-    total_comments: int | None = None
-    positivity_ratio: float | None = None
-    negativity_ratio: float | None = None
-    haha_ratio: float | None = None
-
-
-class EngagementTrendListResponse(BaseModel):
-    trends: list[EngagementTrendPoint]
 
 
 # ---------- Top drivers & flagged reviews ----------
@@ -191,10 +133,6 @@ class EntityDetailResponse(BaseModel):
     entity_id: int
     entity_name: str
     platform: str
-    total_posts: int = 0
-    total_reactions: int | None = None
-    total_shares: int | None = None
-    total_comments: int | None = None
     total_reviews: int
     positive_count: int
     negative_count: int

@@ -35,7 +35,10 @@ class TestHealthEndpoint(unittest.TestCase):
             any("campaign-classifications" in path for path in paths),
             "Retired campaign-classification routes must not be exposed.",
         )
-        self.assertIn("/api/analytics/benchmark", paths)
+        self.assertNotIn("/api/analytics/benchmark", paths)
+        self.assertIn("/api/analytics/benchmarks/brands", paths)
+        self.assertIn("/api/analytics/benchmarks/branches", paths)
+        self.assertIn("/api/analytics/branches/performance", paths)
 
     def test_chat_requires_auth(self):
         response = self.client.post(
@@ -49,31 +52,20 @@ class TestHealthEndpoint(unittest.TestCase):
         self.assertIn(response.status_code, [401, 403])
 
     def test_scrape_management_requires_auth(self):
-        for path in (
-            "/api/scraping/entities",
-            "/api/scraping/schedules",
-            "/api/scraping/history",
-        ):
-            with self.subTest(path=path):
-                response = self.client.get(path)
-                self.assertIn(response.status_code, [401, 403])
+        response = self.client.get("/api/scraping/history")
+        self.assertIn(response.status_code, [401, 403])
 
-    def test_cookie_upload_rejects_oversized_file(self):
-        app.dependency_overrides[get_current_user] = lambda: AuthUser(
-            "00000000-0000-0000-0000-000000000001",
-            "qa@example.com",
-            "authenticated",
+    def test_reusable_scrape_routes_are_removed(self):
+        paths = app.openapi()["paths"]
+        self.assertFalse(
+            any(path.startswith("/api/scraping/entities") for path in paths)
         )
-        try:
-            response = self.client.post(
-                "/api/scraping/cookies",
-                files={"file": ("cookies.json", b"x" * (1024 * 1024 + 1), "application/json")},
-            )
-        finally:
-            app.dependency_overrides.pop(get_current_user, None)
+        self.assertFalse(
+            any(path.startswith("/api/scraping/schedules") for path in paths)
+        )
 
-        self.assertEqual(response.status_code, 413)
-        self.assertIn("1 MB", response.json()["detail"])
+    def test_cookie_upload_route_is_removed(self):
+        self.assertNotIn("/api/scraping/cookies", app.openapi()["paths"])
 
     def test_analytics_rejects_unknown_aspect(self):
         app.dependency_overrides[get_current_user] = lambda: AuthUser(

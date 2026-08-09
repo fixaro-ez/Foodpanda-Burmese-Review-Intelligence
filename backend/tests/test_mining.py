@@ -137,7 +137,7 @@ class MiningFilterTests(unittest.IsolatedAsyncioTestCase):
                 {
                     "entity_id": 2,
                     "entity_name": "B",
-                    "platform": "facebook",
+                    "platform": "foodpanda",
                     "total_reviews": 8,
                     "positive_ratio": 0.3,
                     "negative_ratio": 0.6,
@@ -188,7 +188,7 @@ class MiningAlgorithmTests(unittest.IsolatedAsyncioTestCase):
             {
                 "entity_id": 3,
                 "entity_name": "C",
-                "platform": "facebook",
+                "platform": "foodpanda",
                 "total_reviews": 25,
                 "positive_ratio": 0.25,
                 "negative_ratio": 0.65,
@@ -197,7 +197,7 @@ class MiningAlgorithmTests(unittest.IsolatedAsyncioTestCase):
             {
                 "entity_id": 4,
                 "entity_name": "D",
-                "platform": "facebook",
+                "platform": "foodpanda",
                 "total_reviews": 22,
                 "positive_ratio": 0.15,
                 "negative_ratio": 0.75,

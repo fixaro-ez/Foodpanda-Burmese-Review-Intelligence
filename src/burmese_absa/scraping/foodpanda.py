@@ -18,7 +18,6 @@ from ._common import (
     normalize_foodpanda_rating,
     normalize_foodpanda_text,
     parse_foodpanda_relative_time,
-    parse_relative_time,
 )
 from ._config import (
     FOODPANDA_ACTION_TIMEOUT_MS,
@@ -40,7 +39,7 @@ from ._config import (
     FOODPANDA_STALE_LIMIT,
     FOODPANDA_UI_CHROME_RE,
 )
-from .storage import add_feedback, get_or_create_content
+from .storage import get_or_create_content
 
 __all__ = [
     "FOODPANDA_REVIEW_MODAL",
@@ -73,7 +72,6 @@ __all__ = [
     "exhaust_foodpanda_reviews",
     "derive_foodpanda_entity_name",
     "scrape_foodpanda_reviews",
-    "scrape_business_blog",
     "foodpanda_reviews_url",
     "canonical_foodpanda_shop_url",
     "validate_foodpanda_shop_url",
@@ -299,9 +297,7 @@ def scrape_foodpanda_reviews_api(
     """Collect recent reviews from Foodpanda's public structured review API."""
     canonical_shop_url = validate_foodpanda_shop_url(shop_url)
     vendor_code = foodpanda_vendor_code(canonical_shop_url)
-    shop_uuid = (
-        f"fp_shop_{hashlib.sha256(canonical_shop_url.encode('utf-8')).hexdigest()[:16]}"
-    )
+    shop_uuid = f"fp_shop_{vendor_code}"
     info_query = urlencode({'global_entity_id': FOODPANDA_GLOBAL_ENTITY_ID})
     info_payload = _foodpanda_api_json(
         f'{FOODPANDA_REVIEWS_API_BASE}/reviews/vendor/info/'
@@ -319,8 +315,10 @@ def scrape_foodpanda_reviews_api(
         display_name = normalize_foodpanda_text(slug.replace('-', ' ')).title()
 
     content_obj = get_or_create_content(
-        'Platform', display_name, shop_uuid, f'{display_name} Reviews'
+        'foodpanda', display_name, shop_uuid, f'{display_name} Reviews'
     )
+    content_obj['platform_entity_key'] = vendor_code
+    content_obj['vendor_code'] = vendor_code
     content_obj['overall_rating'] = normalize_foodpanda_rating(info.get('rating'))
     seen_ids = {
         feedback.get('id') or feedback.get('source_feedback_id')
@@ -612,11 +610,16 @@ def foodpanda_review_id(shop_id, record):
     return 'fp_rev_' + hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
 
-def harvest_foodpanda_records(content_obj, records, seen_ids, shop_id, source='dom', stats=None):
+def harvest_foodpanda_records(
+    content_obj, records, seen_ids, shop_id, source='dom', stats=None,
+    max_reviews=None,
+):
     added = 0
     stats = stats if stats is not None else {}
     existing = {fb.get('id') or fb.get('source_feedback_id') for fb in content_obj.get('feedbacks', [])}
     for raw_record in records:
+        if max_reviews is not None and len(content_obj['feedbacks']) >= max_reviews:
+            break
         record = normalize_foodpanda_record(raw_record)
         if not record:
             continue
@@ -628,7 +631,7 @@ def harvest_foodpanda_records(content_obj, records, seen_ids, shop_id, source='d
             continue
         seen_ids.add(feedback_id)
         existing.add(feedback_id)
-        content_obj['feedbacks'].append({
+        feedback = {
             'id': feedback_id, 'source_feedback_id': feedback_id,
             'platform_review_id': record.get('id') or '',
             'source': source,
@@ -636,7 +639,10 @@ def harvest_foodpanda_records(content_obj, records, seen_ids, shop_id, source='d
             'text': record['text'], 'raw_text': record['text'],
             'raw_timestamp': record.get('date') or '',
             'timestamp': parse_foodpanda_relative_time(record.get('date', '')),
-        })
+        }
+        if record.get('rating') is not None:
+            feedback['rating'] = record['rating']
+        content_obj['feedbacks'].append(feedback)
         added += 1
     return added
 
@@ -745,7 +751,7 @@ def _foodpanda_wait_for_more_reviews(page, before_card_count, before_signature, 
 
 
 def exhaust_foodpanda_reviews(page, content_obj, seen_ids, shop_id, response_state,
-                               dom_stats, max_steps=FOODPANDA_MAX_STEPS):
+                               dom_stats, max_reviews=100, max_steps=FOODPANDA_MAX_STEPS):
     stale = 0
     api_cursor = 0
     modal_open = is_foodpanda_modal_open(page)
@@ -756,11 +762,15 @@ def exhaust_foodpanda_reviews(page, content_obj, seen_ids, shop_id, response_sta
         modal_open = is_foodpanda_modal_open(page)
         harvest_foodpanda_records(
             content_obj, mounted_foodpanda_reviews(page, dom_stats), seen_ids, shop_id,
-            source='dom', stats=dom_stats)
+            source='dom', stats=dom_stats, max_reviews=max_reviews)
         api_records = response_state.get('records', [])[api_cursor:]
         api_cursor += len(api_records)
         harvest_foodpanda_records(
-            content_obj, api_records, seen_ids, shop_id, source='api', stats=dom_stats)
+            content_obj, api_records, seen_ids, shop_id, source='api', stats=dom_stats,
+            max_reviews=max_reviews)
+        if len(content_obj['feedbacks']) >= max_reviews:
+            return {'steps': step + 1, 'termination_reason': 'requested_limit',
+                    'last_action': last_action, 'scroll_method': 'none'}
         before_signature = foodpanda_dom_signature(page)
         before_api = len(response_state.get('records', []))
         action = 'none'
@@ -802,11 +812,15 @@ def exhaust_foodpanda_reviews(page, content_obj, seen_ids, shop_id, response_sta
         modal_open = is_foodpanda_modal_open(page)
         harvest_foodpanda_records(
             content_obj, mounted_foodpanda_reviews(page, dom_stats), seen_ids, shop_id,
-            source='dom', stats=dom_stats)
+            source='dom', stats=dom_stats, max_reviews=max_reviews)
         api_records = response_state.get('records', [])[api_cursor:]
         api_cursor += len(api_records)
         harvest_foodpanda_records(
-            content_obj, api_records, seen_ids, shop_id, source='api', stats=dom_stats)
+            content_obj, api_records, seen_ids, shop_id, source='api', stats=dom_stats,
+            max_reviews=max_reviews)
+        if len(content_obj['feedbacks']) >= max_reviews:
+            return {'steps': step + 1, 'termination_reason': 'requested_limit',
+                    'last_action': action, 'scroll_method': scroll_meta.get('method')}
         after_card_count = _foodpanda_review_card_count(page)
         progress = (
             len(seen_ids) > before_count
@@ -843,10 +857,13 @@ def derive_foodpanda_entity_name(entity_name, page, shop_url):
     return normalize_foodpanda_text(path_name).title() or 'Foodpanda shop'
 
 
-def scrape_foodpanda_reviews(page, shop_url, entity_name):
+def scrape_foodpanda_reviews(
+    page, shop_url, entity_name, max_reviews=FOODPANDA_API_MAX_REVIEWS
+):
     print(f"\n[INFO] Scraping Foodpanda URL: {shop_url}")
     canonical_shop_url = validate_foodpanda_shop_url(shop_url)
-    shop_uuid = f"fp_shop_{hashlib.sha256(canonical_shop_url.encode('utf-8')).hexdigest()[:16]}"
+    vendor_code = foodpanda_vendor_code(canonical_shop_url)
+    shop_uuid = f"fp_shop_{vendor_code}"
     response_state = {'records': [], 'matching_responses': 0, 'api_objects': 0,
                       'response_errors': 0, '_record_keys': set()}
     listener = lambda response: collect_foodpanda_review_response(response, response_state)
@@ -870,7 +887,9 @@ def scrape_foodpanda_reviews(page, shop_url, entity_name):
             raise RuntimeError(navigation_error)
         display_name = derive_foodpanda_entity_name(entity_name, page, shop_url)
         content_obj = get_or_create_content(
-            'Platform', display_name, shop_uuid, f'{display_name} Reviews')
+            'foodpanda', display_name, shop_uuid, f'{display_name} Reviews')
+        content_obj['platform_entity_key'] = vendor_code
+        content_obj['vendor_code'] = vendor_code
         overlay = dismiss_foodpanda_overlays(page)
         surface = open_foodpanda_review_surface(page, response_state, shop_url)
         content_obj['overall_rating'] = extract_foodpanda_overall_rating(page)
@@ -878,10 +897,12 @@ def scrape_foodpanda_reviews(page, shop_url, entity_name):
                     for fb in content_obj.get('feedbacks', [])}
         dom_stats = {}
         pagination = exhaust_foodpanda_reviews(
-            page, content_obj, seen_ids, shop_uuid, response_state, dom_stats)
+            page, content_obj, seen_ids, shop_uuid, response_state, dom_stats,
+            max_reviews)
         diagnostics = {
             'strategy': 'dom-first', 'final_url': normalize_foodpanda_text(page.url),
             'canonical_shop_url': canonical_shop_url,
+            'vendor_code': vendor_code,
             'navigation_status': navigation_status,
             'page_title': normalize_foodpanda_text(page.title()), 'overlay': overlay,
             'review_control': surface, 'modal_opened': surface.get('modal_opened', False),
@@ -891,6 +912,7 @@ def scrape_foodpanda_reviews(page, shop_url, entity_name):
             'rejected_records': dom_stats.get('rejected_records', 0),
             'overall_rating': content_obj.get('overall_rating'),
             **dom_stats,
+            'max_reviews': max_reviews,
             'pagination': pagination, 'reviews_extracted': len(content_obj['feedbacks']),
         }
         if not content_obj['feedbacks']:
@@ -925,20 +947,3 @@ def scrape_foodpanda_reviews(page, shop_url, entity_name):
             page.remove_listener('response', listener)
         except Exception:
             pass
-
-def scrape_business_blog(page, blog_url, entity_name):
-    print(f"\n[INFO] Scraping Blog URL: {blog_url}")
-    page.goto(blog_url)
-    page.wait_for_timeout(3000)
-    article_title = page.title() 
-    
-    content_obj = get_or_create_content('Web', entity_name, blog_url, article_title)
-    paragraphs = page.locator("article p, main p, .content p").all_text_contents()
-    
-    saved_count = 0
-    for text in paragraphs:
-        if len(text.strip()) > 20: 
-            p_hash = f"blog_para_{hashlib.md5(text.encode('utf-8')).hexdigest()}"
-            add_feedback(content_obj, p_hash, text.strip())
-            saved_count += 1
-    print(f"   -> Extracted {saved_count} paragraphs.")

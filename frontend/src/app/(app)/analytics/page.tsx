@@ -4,7 +4,6 @@ import { useState } from "react"
 
 import { BenchmarkPanel } from "@/components/analytics/benchmark-panel"
 import { AspectBarChart } from "@/components/charts/aspect-bar-chart"
-import { EngagementChart } from "@/components/charts/engagement-chart"
 import { SentimentTrendChart } from "@/components/charts/sentiment-trend-chart"
 import { AspectRadarPanel } from "@/components/dashboard/aspect-radar-panel"
 import { DataError } from "@/components/data-error"
@@ -24,7 +23,6 @@ import {
 import {
   useAspectBreakdown,
   useEntitySentiments,
-  useFacebookEngagement,
   useSentimentTrendsFiltered,
 } from "@/hooks/use-analytics"
 import { myanmarLangProps } from "@/lib/myanmar"
@@ -54,13 +52,6 @@ export default function AnalyticsPage() {
     error: aspectsError,
     refetch: refetchAspects,
   } = useAspectBreakdown(entityId, days)
-  const {
-    data: engagementData,
-    loading: loadingEngagement,
-    error: engagementError,
-    refetch: refetchEngagement,
-  } = useFacebookEngagement(entityId, days)
-
   const entities = (entitiesData?.entities ?? []).filter(
     (entity) => entity.total_reviews > 0
   )
@@ -80,13 +71,13 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Analytics</h1>
           <p className="text-muted-foreground">
-            Explore sentiment performance or compare one mapped brand against
-            one competitor.
+            Explore review sentiment, compare brands, and find branch-level
+            operating gaps.
           </p>
         </div>
         <TabsList aria-label="Analytics view">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="benchmark">Benchmark</TabsTrigger>
+          <TabsTrigger value="benchmark">Benchmarks</TabsTrigger>
         </TabsList>
       </div>
 
@@ -144,28 +135,6 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
         </div>
-
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle>Facebook engagement</CardTitle>
-            <CardDescription>
-              Reaction breakdown and engagement metrics for Facebook pages
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {engagementError ? (
-              <DataError
-                message={engagementError}
-                onRetry={refetchEngagement}
-              />
-            ) : (
-              <EngagementChart
-                data={engagementData?.engagement ?? []}
-                loading={loadingEngagement}
-              />
-            )}
-          </CardContent>
-        </Card>
 
         <Card className="min-w-0">
           <CardHeader>

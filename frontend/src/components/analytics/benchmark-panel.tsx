@@ -2,378 +2,166 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Info,
-} from "lucide-react"
+import { AlertTriangle, ArrowRight, Info } from "lucide-react"
 
-import {
-  BranchSelector,
-  BrandSelect,
-  DaysSelect,
-} from "@/components/analytics/brand-analysis-selectors"
-import { ShareOfVoiceDonut } from "@/components/charts/share-of-voice-donut"
+import { BranchSelector, BrandSelect, DaysSelect } from "./brand-analysis-selectors"
 import { DataError } from "@/components/data-error"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { useBrands, useCompetitorBenchmark } from "@/hooks/use-analytics"
-import { benchmarkResponseState } from "@/lib/benchmark-helpers"
-import type { BenchmarkInsight } from "@/lib/types"
-import { ASPECT_LABELS } from "@/lib/types"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useBrandBenchmark, useBranchBenchmark, useBrands } from "@/hooks/use-analytics"
+import { ASPECT_LABELS, type BenchmarkAspectCell } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
+const ASPECTS = Object.keys(ASPECT_LABELS)
+
 export function BenchmarkPanel() {
+  return (
+    <Tabs defaultValue="brands" className="space-y-5">
+      <TabsList aria-label="Benchmark mode">
+        <TabsTrigger value="brands">Brand vs brand</TabsTrigger>
+        <TabsTrigger value="branches">Branches within brand</TabsTrigger>
+      </TabsList>
+      <TabsContent value="brands" className="mt-0"><BrandBenchmark /></TabsContent>
+      <TabsContent value="branches" className="mt-0"><BranchBenchmark /></TabsContent>
+    </Tabs>
+  )
+}
+
+function BrandBenchmark() {
   const brandsQuery = useBrands()
   const brands = useMemo(() => brandsQuery.data?.brands ?? [], [brandsQuery.data])
-  const [brandASelection, setBrandASelection] = useState<{
-    brandId: number
-    branches: number[]
-  } | null>(null)
-  const [brandBSelection, setBrandBSelection] = useState<{
-    brandId: number
-    branches: number[]
-  } | null>(null)
+  const [brandAId, setBrandAId] = useState<number | null>(null)
+  const [brandBId, setBrandBId] = useState<number | null>(null)
+  const [branchAIds, setBranchAIds] = useState<number[]>([])
+  const [branchBIds, setBranchBIds] = useState<number[]>([])
   const [days, setDays] = useState(30)
+  const aId = brandAId ?? brands[0]?.brand_id ?? null
+  const bId = brandBId ?? brands[1]?.brand_id ?? null
+  const brandA = brands.find((brand) => brand.brand_id === aId)
+  const brandB = brands.find((brand) => brand.brand_id === bId)
+  const selectedA = branchAIds.length ? branchAIds : brandA?.branches.map((branch) => branch.entity_id) ?? []
+  const selectedB = branchBIds.length ? branchBIds : brandB?.branches.map((branch) => branch.entity_id) ?? []
+  const ready = aId != null && bId != null && aId !== bId && selectedA.length > 0 && selectedB.length > 0
+  const query = useBrandBenchmark(aId, bId, selectedA, selectedB, days, { skip: !ready })
 
-  const brandAId = brandASelection?.brandId ?? brands[0]?.brand_id ?? null
-  const brandBId = brandBSelection?.brandId ?? brands[1]?.brand_id ?? null
-  const brandA = brands.find((brand) => brand.brand_id === brandAId)
-  const brandB = brands.find((brand) => brand.brand_id === brandBId)
-  const brandABranches =
-    brandASelection?.brandId === brandAId
-      ? brandASelection.branches
-      : brandA?.foodpanda_shops.map((shop) => shop.entity_id) ?? []
-  const brandBBranches =
-    brandBSelection?.brandId === brandBId
-      ? brandBSelection.branches
-      : brandB?.foodpanda_shops.map((shop) => shop.entity_id) ?? []
-
-  function chooseBrandA(nextId: number) {
-    const next = brands.find((brand) => brand.brand_id === nextId)
-    setBrandASelection({
-      brandId: nextId,
-      branches: next?.foodpanda_shops.map((shop) => shop.entity_id) ?? [],
-    })
-  }
-
-  function chooseBrandB(nextId: number) {
-    const next = brands.find((brand) => brand.brand_id === nextId)
-    setBrandBSelection({
-      brandId: nextId,
-      branches: next?.foodpanda_shops.map((shop) => shop.entity_id) ?? [],
-    })
-  }
-
-  const ready =
-    brandAId != null &&
-    brandBId != null &&
-    brandAId !== brandBId &&
-    brandABranches.length > 0 &&
-    brandBBranches.length > 0
-  const benchmark = useCompetitorBenchmark(
-    brandAId,
-    brandBId,
-    brandABranches,
-    brandBBranches,
-    days,
-    { skip: !ready }
-  )
-  const state = benchmarkResponseState(benchmark.data)
-  const aspectNames = useMemo(
-    () => [...new Set((benchmark.data?.aspects ?? []).map((item) => item.aspect))],
-    [benchmark.data]
-  )
-
-  if (brandsQuery.loading) {
-    return <Skeleton className="h-[34rem] w-full" />
-  }
-  if (brandsQuery.error) {
-    return <DataError message={brandsQuery.error} onRetry={brandsQuery.refetch} />
-  }
-  if (brands.length < 2) {
-    return (
-      <Card>
-        <CardContent className="flex min-h-72 flex-col items-center justify-center p-8 text-center">
-          <h2 className="text-lg font-semibold">Map two brands first</h2>
-          <p className="mt-2 max-w-lg text-sm text-muted-foreground">
-            A benchmark compares one explicit brand mapping against one other
-            brand mapping.
-          </p>
-          <Button asChild className="mt-5">
-            <Link href="/entities#brand-mappings">Open Brand Mapping</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    )
-  }
+  if (brandsQuery.loading) return <Skeleton className="h-[32rem] w-full" />
+  if (brandsQuery.error) return <DataError message={brandsQuery.error} onRetry={brandsQuery.refetch} />
+  if (brands.length < 2) return <MappingEmpty message="Map at least two brands to compare them." />
 
   return (
     <div className="space-y-5">
       <Card>
         <CardHeader>
-          <CardTitle>Head-to-head setup</CardTitle>
-          <CardDescription>
-            Choose both brands, their branches, and the comparison period here.
-            All mapped branches are selected initially.
-          </CardDescription>
+          <CardTitle>Comparison set</CardTitle>
+          <CardDescription>Exactly two brands. Include only the branches that belong in this decision.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 lg:grid-cols-[1fr_1fr_180px]">
           <div className="space-y-4 rounded-xl border p-4">
-            <BrandSelect
-              label="Your brand"
-              brands={brands}
-              value={brandAId}
-              exclude={brandBId}
-              onChange={chooseBrandA}
-            />
-            <BranchSelector
-              brand={brandA}
-              selected={brandABranches}
-              onChange={(branches) =>
-                brandAId != null &&
-                setBrandASelection({ brandId: brandAId, branches })
-              }
-            />
+            <BrandSelect label="Brand A" brands={brands} value={aId} exclude={bId} onChange={(id) => { setBrandAId(id); setBranchAIds([]) }} />
+            <BranchSelector brand={brandA} selected={selectedA} onChange={setBranchAIds} />
           </div>
           <div className="space-y-4 rounded-xl border p-4">
-            <BrandSelect
-              label="Competitor"
-              brands={brands}
-              value={brandBId}
-              exclude={brandAId}
-              onChange={chooseBrandB}
-            />
-            <BranchSelector
-              brand={brandB}
-              selected={brandBBranches}
-              onChange={(branches) =>
-                brandBId != null &&
-                setBrandBSelection({ brandId: brandBId, branches })
-              }
-            />
+            <BrandSelect label="Brand B" brands={brands} value={bId} exclude={aId} onChange={(id) => { setBrandBId(id); setBranchBIds([]) }} />
+            <BranchSelector brand={brandB} selected={selectedB} onChange={setBranchBIds} />
           </div>
           <DaysSelect value={days} onChange={setDays} />
         </CardContent>
       </Card>
-
-      {!ready ? (
-        <Card>
-          <CardContent className="p-8 text-center text-sm text-muted-foreground">
-            Select two different brands and at least one branch for each.
-          </CardContent>
-        </Card>
-      ) : benchmark.loading ? (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Skeleton className="h-96" />
-          <Skeleton className="h-96" />
-        </div>
-      ) : benchmark.error ? (
-        <DataError message={benchmark.error} onRetry={benchmark.refetch} />
-      ) : !benchmark.data ? null : (
+      {query.error ? <DataError message={query.error} onRetry={query.refetch} /> : query.loading ? (
+        <Skeleton className="h-[28rem] w-full" />
+      ) : query.data ? (
         <>
-          {state !== "ready" && (
-            <div className="flex items-start gap-3 rounded-xl border border-sentiment-neutral/35 bg-sentiment-neutral/[0.05] p-4">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-sentiment-neutral-foreground" />
-              <div>
-                <p className="font-medium">Review minimum not met</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Both brands need {benchmark.data.meta.minimum_reviews} distinct
-                  Foodpanda reviews. Unreliable sentiment values and comparison
-                  conclusions are hidden.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Combined share of voice</CardTitle>
-                <CardDescription>
-                  Equal-weight blend of Facebook weighted engagement and
-                  Foodpanda review volume
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ShareOfVoiceDonut brands={benchmark.data.brands} />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {benchmark.data.brands.map((brand) => (
-                    <div key={brand.brand_id} className="rounded-lg border p-3">
-                      <p className="font-medium">{brand.brand_name}</p>
-                      <dl className="mt-3 space-y-2 text-xs">
-                        <Metric label="Facebook share" value={percent(brand.facebook_share)} />
-                        <Metric label="Foodpanda share" value={percent(brand.foodpanda_share)} />
-                        <Metric label="Posts" value={brand.facebook_post_count.toLocaleString()} />
-                        <Metric label="Reviews" value={brand.review_count.toLocaleString()} />
-                      </dl>
-                      {!brand.eligible && (
-                        <p className="mt-3 text-xs text-sentiment-neutral-foreground">
-                          {brand.warning}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Aspect sentiment matrix</CardTitle>
-                <CardDescription>
-                  Foodpanda ABSA net sentiment by selected brand branches
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="overflow-x-auto">
-                {aspectNames.length ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Aspect</TableHead>
-                        {benchmark.data.brands.map((brand) => (
-                          <TableHead key={brand.brand_id} className="text-right">
-                            {brand.brand_name}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {aspectNames.map((aspect) => (
-                        <TableRow key={aspect}>
-                          <TableCell>
-                            {ASPECT_LABELS[aspect] ?? aspect}
-                          </TableCell>
-                          {benchmark.data!.brands.map((brand) => {
-                            const cell = benchmark.data!.aspects.find(
-                              (item) =>
-                                item.brand_id === brand.brand_id &&
-                                item.aspect === aspect
-                            )
-                            return (
-                              <TableCell
-                                key={brand.brand_id}
-                                className="text-right font-mono"
-                              >
-                                {cell?.net_sentiment == null
-                                  ? "—"
-                                  : percent(cell.net_sentiment, true)}
-                              </TableCell>
-                            )
-                          })}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <p className="py-20 text-center text-sm text-muted-foreground">
-                    No aspect observations match this selection.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
           <Card>
-            <CardHeader>
-              <CardTitle>Advantages and vulnerabilities</CardTitle>
-              <CardDescription>
-                Only head-to-head gaps of at least 10 percentage points are shown
-              </CardDescription>
-            </CardHeader>
+            <CardHeader><CardTitle>Review intelligence scorecard</CardTitle><CardDescription>Low-sample brands stay visible without winner claims.</CardDescription></CardHeader>
+            <CardContent><MetricTable rows={query.data.brands.map((brand) => ({
+              id: brand.brand_id, name: brand.brand_name, reviews: brand.review_count,
+              observations: brand.observation_count, net: brand.net_aspect_sentiment,
+              share: brand.review_share, confidence: brand.avg_confidence,
+              eligible: brand.eligible, warning: brand.warning,
+            }))} /></CardContent>
+          </Card>
+          <AspectMatrix owners={query.data.brands.map((brand) => ({ id: brand.brand_id, name: brand.brand_name }))} cells={query.data.aspects} />
+          <Insights insights={query.data.insights.map((insight) => ({ ...insight, leader: query.data!.brands.find((brand) => brand.brand_id === insight.leader_id)?.brand_name ?? "Leader", laggard: query.data!.brands.find((brand) => brand.brand_id === insight.laggard_id)?.brand_name ?? "Laggard" }))} assumptions={query.data.meta.assumptions} />
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function BranchBenchmark() {
+  const brandsQuery = useBrands()
+  const brands = useMemo(() => brandsQuery.data?.brands ?? [], [brandsQuery.data])
+  const [brandId, setBrandId] = useState<number | null>(null)
+  const [branchIds, setBranchIds] = useState<number[]>([])
+  const [days, setDays] = useState(30)
+  const [focus, setFocus] = useState<number[]>([])
+  const selectedBrandId = brandId ?? brands[0]?.brand_id ?? null
+  const brand = brands.find((item) => item.brand_id === selectedBrandId)
+  const selected = branchIds.length ? branchIds : brand?.branches.map((branch) => branch.entity_id) ?? []
+  const query = useBranchBenchmark(selectedBrandId, selected, days, { skip: selected.length < 2 })
+
+  if (brandsQuery.loading) return <Skeleton className="h-[32rem] w-full" />
+  if (brandsQuery.error) return <DataError message={brandsQuery.error} onRetry={brandsQuery.refetch} />
+  if (!brands.length) return <MappingEmpty message="Scrape branches, then create a brand mapping to compare them." />
+
+  const eligible = query.data?.branches.filter((branch) => branch.eligible) ?? []
+  const lowSample = query.data?.branches.filter((branch) => !branch.eligible) ?? []
+  const focused = eligible.filter((branch) => focus.includes(branch.entity_id))
+  function toggleFocus(id: number) {
+    setFocus((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current.slice(-1), id])
+  }
+
+  return (
+    <div className="space-y-5">
+      <Card>
+        <CardHeader><CardTitle>Branch comparison set</CardTitle><CardDescription>All mapped branches are included initially. At least two are required.</CardDescription></CardHeader>
+        <CardContent className="grid gap-5 lg:grid-cols-[1fr_1fr_180px]">
+          <BrandSelect label="Brand" brands={brands} value={selectedBrandId} onChange={(id) => { setBrandId(id); setBranchIds([]); setFocus([]) }} />
+          <BranchSelector brand={brand} selected={selected} onChange={(ids) => { setBranchIds(ids); setFocus([]) }} />
+          <DaysSelect value={days} onChange={setDays} />
+        </CardContent>
+      </Card>
+      {selected.length < 2 ? <MappingEmpty message="Select at least two mapped branches." /> : query.error ? (
+        <DataError message={query.error} onRetry={query.refetch} />
+      ) : query.loading ? <Skeleton className="h-[32rem] w-full" /> : query.data ? (
+        <>
+          <Card>
+            <CardHeader><CardTitle>Eligible branch leaderboard</CardTitle><CardDescription>Select exactly two rows for a focused head-to-head. Ranking requires 10 distinct reviews.</CardDescription></CardHeader>
             <CardContent>
-              {benchmark.data.insights.length ? (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {benchmark.data.insights.map((insight) => (
-                    <Insight
-                      key={`${insight.aspect}-${insight.kind}`}
-                      insight={insight}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  {benchmark.data.meta.sufficient_data
-                    ? "No aspect gap reaches the 10-point threshold."
-                    : "Insights remain hidden until both brands pass the review guard."}
-                </p>
-              )}
+              {eligible.length ? <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead className="w-16">Rank</TableHead><TableHead>Branch</TableHead><TableHead className="w-24">Focus</TableHead><TableHead className="text-right">Reviews</TableHead><TableHead className="text-right">Observations</TableHead><TableHead className="text-right">Net sentiment</TableHead><TableHead className="text-right">Review share</TableHead></TableRow></TableHeader><TableBody>
+                {eligible.map((branch) => <TableRow key={branch.entity_id} className={cn(focus.includes(branch.entity_id) && "bg-primary/10")}><TableCell>#{branch.rank}</TableCell><TableCell className="font-medium"><Link href={`/entities/${branch.entity_id}?days=${days}`} className="rounded underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{branch.entity_name}</Link></TableCell><TableCell><Button type="button" size="sm" variant={focus.includes(branch.entity_id) ? "default" : "outline"} aria-pressed={focus.includes(branch.entity_id)} aria-label={`${focus.includes(branch.entity_id) ? "Remove" : "Add"} ${branch.entity_name} ${focus.includes(branch.entity_id) ? "from" : "to"} focused comparison`} onClick={() => toggleFocus(branch.entity_id)}>{focus.includes(branch.entity_id) ? "Selected" : "Select"}</Button></TableCell><TableCell className="text-right font-mono">{branch.review_count}</TableCell><TableCell className="text-right font-mono">{branch.observation_count}</TableCell><TableCell className={cn("text-right font-mono", tone(branch.net_aspect_sentiment))}>{percent(branch.net_aspect_sentiment, true)}</TableCell><TableCell className="text-right font-mono">{percent(branch.review_share)}</TableCell></TableRow>)}
+              </TableBody></Table></div> : <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No branch has reached 10 reviews yet. Metrics remain available below.</p>}
             </CardContent>
           </Card>
-
-          <details className="rounded-xl border bg-card px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-medium">Metric assumptions</summary>
-            <ul className="mt-3 space-y-2 text-xs leading-5 text-muted-foreground">
-              {benchmark.data.meta.assumptions.map((assumption) => (
-                <li key={assumption} className="flex gap-2">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  {assumption}
-                </li>
-              ))}
-            </ul>
-          </details>
+          {focused.length === 2 && <Card><CardHeader><CardTitle>Focused head-to-head</CardTitle><CardDescription>{focused[0].entity_name} vs {focused[1].entity_name}</CardDescription></CardHeader><CardContent><MetricTable rows={focused.map((branch) => ({ id: branch.entity_id, name: branch.entity_name, reviews: branch.review_count, observations: branch.observation_count, net: branch.net_aspect_sentiment, share: branch.review_share, confidence: branch.avg_confidence, eligible: true, warning: null }))} /></CardContent></Card>}
+          <AspectMatrix owners={query.data.branches.map((branch) => ({ id: branch.entity_id, name: branch.entity_name }))} cells={query.data.aspects.map((cell) => ({ ...cell, owner_id: cell.entity_id }))} days={days} />
+          {lowSample.length > 0 && <Card><CardHeader><CardTitle>Low-sample branches</CardTitle><CardDescription>Visible for monitoring, intentionally unranked.</CardDescription></CardHeader><CardContent><MetricTable rows={lowSample.map((branch) => ({ id: branch.entity_id, name: branch.entity_name, reviews: branch.review_count, observations: branch.observation_count, net: branch.net_aspect_sentiment, share: branch.review_share, confidence: branch.avg_confidence, eligible: false, warning: branch.warning }))} /></CardContent></Card>}
+          <Insights insights={query.data.insights.map((insight) => ({ ...insight, leader: query.data!.branches.find((branch) => branch.entity_id === insight.leader_entity_id)?.entity_name ?? "Leader", laggard: query.data!.branches.find((branch) => branch.entity_id === insight.laggard_entity_id)?.entity_name ?? "Laggard" }))} assumptions={query.data.meta.assumptions} />
         </>
-      )}
+      ) : null}
     </div>
   )
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono font-medium">{value}</dd>
-    </div>
-  )
+type MetricRow = { id: number; name: string; reviews: number; observations: number; net: number | null; share: number; confidence: number | null; eligible: boolean; warning: string | null }
+
+function MetricTable({ rows }: { rows: MetricRow[] }) {
+  return <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead className="text-right">Reviews</TableHead><TableHead className="text-right">Observations</TableHead><TableHead className="text-right">Net sentiment</TableHead><TableHead className="text-right">Review share</TableHead><TableHead className="text-right">Confidence</TableHead></TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={row.id}><TableCell><div className="font-medium">{row.name}</div>{row.warning && <div className="mt-1 flex items-center gap-1 text-xs text-alert-warning"><AlertTriangle className="h-3 w-3" />{row.warning}</div>}</TableCell><TableCell className="text-right font-mono">{row.reviews}</TableCell><TableCell className="text-right font-mono">{row.observations}</TableCell><TableCell className={cn("text-right font-mono", tone(row.net))}>{percent(row.net, true)}</TableCell><TableCell className="text-right font-mono">{percent(row.share)}</TableCell><TableCell className="text-right font-mono">{percent(row.confidence)}</TableCell></TableRow>)}</TableBody></Table></div>
 }
 
-function percent(value: number | null, signed = false) {
-  if (value == null) return "—"
-  const prefix = signed && value > 0 ? "+" : ""
-  return `${prefix}${(value * 100).toFixed(1)}%`
+function AspectMatrix({ owners, cells, days }: { owners: Array<{ id: number; name: string }>; cells: BenchmarkAspectCell[]; days?: number }) {
+  return <Card><CardHeader><CardTitle>Five-aspect heatmap</CardTitle><CardDescription>Cells with fewer than five observations are muted and excluded from claims.</CardDescription></CardHeader><CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead className="sticky left-0 bg-card">Aspect</TableHead>{owners.map((owner) => <TableHead key={owner.id} className="min-w-40 text-right">{owner.name}</TableHead>)}</TableRow></TableHeader><TableBody>{ASPECTS.map((aspect) => <TableRow key={aspect}><TableCell className="sticky left-0 bg-card font-medium">{ASPECT_LABELS[aspect]}</TableCell>{owners.map((owner) => { const cell = cells.find((item) => item.owner_id === owner.id && item.aspect === aspect); const value = cell?.net_aspect_sentiment ?? null; const content = <div className={cn("rounded-md px-3 py-2 text-right font-mono", cell?.eligible ? heat(value) : "bg-muted text-muted-foreground")}><div>{percent(value, true)}</div><div className="text-[10px] opacity-70">n={cell?.observation_count ?? 0}</div></div>; return <TableCell key={owner.id}>{days ? <Link href={`/entities/${owner.id}?days=${days}&aspect=${aspect}`} className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : content}</TableCell> })}</TableRow>)}</TableBody></Table></div></CardContent></Card>
 }
 
-function Insight({ insight }: { insight: BenchmarkInsight }) {
-  const advantage = insight.kind === "advantage"
-  const Icon = advantage ? ArrowUpRight : ArrowDownRight
-  return (
-    <article
-      className={cn(
-        "rounded-xl border p-4",
-        advantage
-          ? "border-sentiment-positive/30 bg-sentiment-positive/[0.04]"
-          : "border-sentiment-negative/30 bg-sentiment-negative/[0.04]"
-      )}
-    >
-      <div className="flex items-center justify-between">
-        <Badge variant="outline">
-          {advantage ? "Advantage" : "Vulnerability"}
-        </Badge>
-        <Icon className="h-5 w-5" />
-      </div>
-      <p className="mt-4 font-medium">
-        {ASPECT_LABELS[insight.aspect] ?? insight.aspect}
-      </p>
-      <p className="mt-2 font-mono text-xl font-semibold">
-        {percent(insight.delta, true)}
-      </p>
-    </article>
-  )
+function Insights({ insights, assumptions }: { insights: Array<{ kind: "advantage" | "vulnerability"; aspect: string; leader: string; laggard: string; delta: number }>; assumptions: string[] }) {
+  return <Card><CardHeader><CardTitle>Evidence-guarded gaps</CardTitle><CardDescription>Only eligible samples and gaps of at least 10 points appear.</CardDescription></CardHeader><CardContent className="space-y-4">{insights.length ? <div className="grid gap-3 md:grid-cols-2">{insights.map((insight) => { const vulnerability = insight.kind === "vulnerability"; return <article key={`${insight.kind}-${insight.aspect}-${insight.leader}-${insight.laggard}`} className={cn("rounded-xl border p-4", vulnerability ? "border-sentiment-negative/30 bg-sentiment-negative/[0.04]" : "border-sentiment-positive/30 bg-sentiment-positive/[0.04]")}><Badge variant="outline">{vulnerability ? "Vulnerability" : "Advantage"}</Badge><p className="mt-3 font-medium">{ASPECT_LABELS[insight.aspect] ?? insight.aspect}</p><p className="mt-1 text-sm text-muted-foreground">{vulnerability ? `${insight.laggard} trails ${insight.leader}` : `${insight.leader} leads ${insight.laggard}`}</p><p className={cn("mt-3 font-mono text-xl font-semibold", vulnerability ? "text-sentiment-negative" : "text-sentiment-positive")}>{percent(insight.delta, true)}</p></article> })}</div> : <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No eligible aspect gap reaches the claim threshold.</p>}<details className="rounded-lg border px-4 py-3 text-sm"><summary className="cursor-pointer font-medium">Metric assumptions</summary><ul className="mt-3 space-y-2 text-xs text-muted-foreground">{assumptions.map((item) => <li key={item} className="flex gap-2"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{item}</li>)}</ul></details></CardContent></Card>
 }
+
+function MappingEmpty({ message }: { message: string }) { return <Card><CardContent className="flex min-h-64 flex-col items-center justify-center p-8 text-center"><p className="font-medium">Benchmark setup needed</p><p className="mt-2 max-w-lg text-sm text-muted-foreground">{message}</p><Button asChild className="mt-5"><Link href="/entities#brand-mappings">Open brand mapping <ArrowRight className="h-4 w-4" /></Link></Button></CardContent></Card> }
+function percent(value: number | null, signed = false) { if (value == null) return "—"; return `${signed && value > 0 ? "+" : ""}${(value * 100).toFixed(1)}%` }
+function tone(value: number | null) { return value == null ? "text-muted-foreground" : value >= 0 ? "text-sentiment-positive" : "text-sentiment-negative" }
+function heat(value: number | null) { return value == null ? "bg-muted" : value >= 0.35 ? "bg-sentiment-positive/20 text-sentiment-positive" : value >= 0 ? "bg-sentiment-positive/10" : value <= -0.35 ? "bg-sentiment-negative/20 text-sentiment-negative" : "bg-sentiment-negative/10" }

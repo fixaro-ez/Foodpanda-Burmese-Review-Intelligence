@@ -3,13 +3,11 @@ Burmese ABSA Inference Pipeline
 ────────────────────────────────
 Two-stage aspect-based sentiment analysis on cleaned Burmese text from MongoDB.
 
-Pipeline 1 (Foodpanda Reviews):  Stage 1 (Aspects) + Stage 2 (Sentiment)
-Pipeline 2 (Facebook Posts):     Stage 1 (Aspects) only
+Foodpanda reviews: Stage 1 (Aspects) + Stage 2 (Sentiment)
 
 Usage:
   PYTHONPATH=src python -m nlp.run_absa_pipeline
   PYTHONPATH=src python -m nlp.run_absa_pipeline --pipeline feedbacks
-  PYTHONPATH=src python -m nlp.run_absa_pipeline --pipeline contents
   PYTHONPATH=src python -m nlp.run_absa_pipeline --device cuda --batch-size 64
   PYTHONPATH=src python -m nlp.run_absa_pipeline --reprocess
   PYTHONPATH=src python -m nlp.run_absa_pipeline --dry-run
@@ -44,9 +42,7 @@ for _stream in (sys.stdout, sys.stderr):
 DB_NAME = "feedback_analytics"
 
 CLEANED_FEEDBACKS = "cleaned_feedbacks"
-CLEANED_CONTENTS = "cleaned_contents"
 OUTPUT_FEEDBACKS = "absa_processed_feedbacks"
-OUTPUT_CONTENTS = "absa_processed_contents"
 
 BATCH_FETCH_SIZE = 500
 
@@ -130,7 +126,6 @@ def get_db(mongo_uri: str | None = None) -> tuple[MongoClient, Any]:
 def ensure_absa_indexes(db: Any) -> None:
     try:
         db[OUTPUT_FEEDBACKS].create_index([("entity_name", 1), ("feedback_timestamp", -1)])
-        db[OUTPUT_CONTENTS].create_index([("entity_name", 1), ("post_timestamp", -1)])
     except Exception as exc:
         print(f"[WARN] Index creation skipped: {type(exc).__name__}: {exc}")
 
@@ -145,33 +140,14 @@ def _processing_fingerprint(
     source_fingerprint = doc.get("source_fingerprint")
     if not source_fingerprint:
         fallback_fields = (
-            (
-                "content_id",
-                "entity_name",
-                "cleaned_text",
-                "feedback_timestamp",
-                "platform",
-                "rating",
-            )
-            if pipeline == "feedbacks"
-            else (
-                "entity_name",
-                "cleaned_text",
-                "post_timestamp",
-                "platform",
-                "positivity_ratio",
-                "negativity_ratio",
-                "total_reactions",
-                "like_count",
-                "love_count",
-                "haha_count",
-                "sad_count",
-                "angry_count",
-                "care_count",
-                "wow_count",
-                "shares_count",
-                "comments_count",
-            )
+            "content_id",
+            "entity_name",
+            "cleaned_text",
+            "feedback_timestamp",
+            "platform",
+            "rating",
+            "platform_entity_key",
+            "vendor_code",
         )
         source_fingerprint = hashlib.sha256(
             json.dumps(
@@ -191,9 +167,7 @@ def _processing_fingerprint(
         "aspect_taxonomy_version": ASPECT_TAXONOMY_VERSION,
         "aspect_labels": ASPECT_LABELS,
         "aspect_model": ASPECT_MODEL_ID,
-        "sentiment_model": (
-            SENTIMENT_MODEL_ID if pipeline == "feedbacks" else None
-        ),
+        "sentiment_model": SENTIMENT_MODEL_ID,
         "threshold": round(float(threshold), 6),
     }
     return hashlib.sha256(
@@ -215,8 +189,8 @@ def get_unprocessed_ids(
     """
     Return eligible IDs whose ABSA representation is missing or stale.
 
-    The old implementation compared IDs only, so updated text, reactions, and
-    model thresholds never propagated after the first successful run.
+    The old implementation compared IDs only, so updated text and model
+    thresholds never propagated after the first successful run.
     """
     if pipeline is None:
         source_ids = {
@@ -258,32 +232,9 @@ def get_pending_feedback_ids(db: Any, threshold: float) -> set[str]:
     )
 
 
-def get_pending_content_ids(db: Any, threshold: float) -> set[str]:
-    return get_unprocessed_ids(
-        CLEANED_CONTENTS,
-        OUTPUT_CONTENTS,
-        db,
-        source_filter={
-            "platform": "facebook",
-            "cleaning_status": "clean",
-            "cleaned_text": {"$exists": True, "$ne": ""},
-        },
-        pipeline="contents",
-        threshold=threshold,
-    )
-
-
 def remove_ineligible_outputs(db: Any, pipeline: str) -> int:
     """Remove derived ABSA documents whose cleaned source is no longer eligible."""
-    if pipeline == "contents":
-        source_col = CLEANED_CONTENTS
-        output_col = OUTPUT_CONTENTS
-        source_filter = {
-            "platform": "facebook",
-            "cleaning_status": "clean",
-            "cleaned_text": {"$exists": True, "$ne": ""},
-        }
-    elif pipeline == "feedbacks":
+    if pipeline == "feedbacks":
         source_col = CLEANED_FEEDBACKS
         output_col = OUTPUT_FEEDBACKS
         source_filter = {
@@ -433,6 +384,7 @@ def run_feedbacks_pipeline(
                 "_id": 1, "content_id": 1, "entity_name": 1,
                 "cleaned_text": 1, "feedback_timestamp": 1, "platform": 1,
                 "rating": 1, "source_fingerprint": 1,
+                "platform_entity_key": 1, "vendor_code": 1,
             },
         ))
 
@@ -513,6 +465,8 @@ def run_feedbacks_pipeline(
                 "content_id": doc.get("content_id"),
                 "platform": doc.get("platform", "foodpanda"),
                 "entity_name": doc.get("entity_name", ""),
+                "platform_entity_key": doc.get("platform_entity_key") or doc.get("vendor_code"),
+                "vendor_code": doc.get("platform_entity_key") or doc.get("vendor_code"),
                 "feedback_timestamp": doc.get("feedback_timestamp"),
                 "raw_text": doc["cleaned_text"],
                 "aspect_count": len(aspects),
@@ -540,120 +494,6 @@ def run_feedbacks_pipeline(
     return stats
 
 
-def run_contents_pipeline(
-    db: Any,
-    aspect_tokenizer: AutoTokenizer,
-    aspect_model: AutoModelForSequenceClassification,
-    device: str,
-    dtype: torch.dtype,
-    batch_size: int,
-    threshold: float,
-    dry_run: bool = False,
-) -> dict[str, int]:
-    stats = {"processed": 0, "written": 0, "skipped": 0}
-
-    unprocessed_ids = get_pending_content_ids(db, threshold)
-    if not unprocessed_ids:
-        print("[CONTENTS] No unprocessed documents found.")
-        return stats
-
-    id_list = list(unprocessed_ids)
-    print(f"[CONTENTS] Processing {len(id_list)} Facebook posts (Stage 1 only)...")
-
-    for i in range(0, len(id_list), BATCH_FETCH_SIZE):
-        batch_ids = id_list[i:i + BATCH_FETCH_SIZE]
-        docs = list(db[CLEANED_CONTENTS].find(
-            {
-                "_id": {"$in": batch_ids},
-                "platform": "facebook",
-                "cleaning_status": "clean",
-                "cleaned_text": {"$exists": True, "$ne": ""},
-            },
-            {
-                "_id": 1, "entity_name": 1, "cleaned_text": 1,
-                "post_timestamp": 1, "platform": 1,
-                "source_fingerprint": 1,
-                "positivity_ratio": 1, "negativity_ratio": 1,
-                "total_reactions": 1, "like_count": 1, "love_count": 1,
-                "haha_count": 1, "sad_count": 1, "angry_count": 1, "care_count": 1,
-                "wow_count": 1, "shares_count": 1, "comments_count": 1,
-            },
-        ))
-
-        stats["skipped"] += len(batch_ids) - len(docs)
-        if not docs:
-            continue
-
-        valid_docs = [d for d in docs if d.get("cleaned_text") and d["cleaned_text"].strip()]
-        stats["skipped"] += len(docs) - len(valid_docs)
-
-        if not valid_docs:
-            continue
-
-        texts = [d["cleaned_text"] for d in valid_docs]
-
-        print(f"  Stage 1: Detecting aspects for {len(texts)} posts...")
-        all_aspects, all_probs = predict_aspects(
-            texts, aspect_tokenizer, aspect_model, device, dtype, threshold, batch_size,
-        )
-
-        if dry_run:
-            stats["processed"] += len(valid_docs)
-            continue
-
-        ops: list[ReplaceOne] = []
-        now = datetime.now()
-
-        for doc_idx, doc in enumerate(valid_docs):
-            output_doc = {
-                "content_id": doc["_id"],
-                "source_fingerprint": doc.get("source_fingerprint"),
-                "processing_fingerprint": _processing_fingerprint(
-                    doc, pipeline="contents", threshold=threshold
-                ),
-                "pipeline_version": ABSA_PIPELINE_VERSION,
-                "aspect_taxonomy_version": ASPECT_TAXONOMY_VERSION,
-                "aspect_model": ASPECT_MODEL_ID,
-                "platform": "facebook",
-                "entity_name": doc.get("entity_name", ""),
-                "post_timestamp": doc.get("post_timestamp"),
-                "post_text": doc["cleaned_text"],
-                "promoted_aspects": all_aspects[doc_idx],
-                "aspect_probabilities": all_probs[doc_idx],
-                "total_reactions": doc.get("total_reactions"),
-                "like_count": doc.get("like_count"),
-                "love_count": doc.get("love_count"),
-                "haha_count": doc.get("haha_count"),
-                "sad_count": doc.get("sad_count"),
-                "angry_count": doc.get("angry_count"),
-                "care_count": doc.get("care_count"),
-                "wow_count": doc.get("wow_count"),
-                "shares_count": doc.get("shares_count"),
-                "comments_count": doc.get("comments_count"),
-                "positivity_ratio": doc.get("positivity_ratio"),
-                "negativity_ratio": doc.get("negativity_ratio"),
-                "processed_at": now,
-            }
-
-            ops.append(ReplaceOne(
-                {"_id": doc["_id"]},
-                output_doc,
-                upsert=True,
-            ))
-
-        if ops:
-            result = db[OUTPUT_CONTENTS].bulk_write(ops, ordered=False)
-            written = (result.upserted_count or 0) + (result.modified_count or 0)
-            stats["written"] += written
-
-        stats["processed"] += len(valid_docs)
-        print(f"  Batch {i // BATCH_FETCH_SIZE + 1}: processed {len(valid_docs)}, written {len(ops)}")
-
-    print(f"\n[CONTENTS] Done: {stats['processed']} processed, "
-          f"{stats['written']} written, {stats['skipped']} skipped")
-    return stats
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Burmese ABSA Inference Pipeline — "
@@ -661,9 +501,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--pipeline",
-        choices=["feedbacks", "contents", "both"],
-        default="both",
-        help="Which pipeline to run (default: both)",
+        choices=["feedbacks"],
+        default="feedbacks",
+        help="Foodpanda review pipeline",
     )
     parser.add_argument(
         "--batch-size",
@@ -717,10 +557,6 @@ def show_status(db: Any) -> None:
         ("FEEDBACKS (Foodpanda Reviews → Stage 1 + Stage 2)",
          CLEANED_FEEDBACKS, OUTPUT_FEEDBACKS,
          {"cleaning_status": "clean", "cleaned_text": {"$exists": True, "$ne": ""}}),
-        ("CONTENTS (Facebook Posts → Stage 1 only)",
-         CLEANED_CONTENTS, OUTPUT_CONTENTS,
-         {"platform": "facebook", "cleaning_status": "clean",
-          "cleaned_text": {"$exists": True, "$ne": ""}}),
     ]:
         source_count = db[src].count_documents(extra_filter)
         output_count = db[out].count_documents({})
@@ -746,21 +582,6 @@ def show_status(db: Any) -> None:
             aspect_dist = list(db[out].aggregate(pipeline))
             if aspect_dist:
                 print(f"  Aspect distribution:")
-                for item in aspect_dist:
-                    print(f"    {item['_id']}: {item['count']}")
-
-        if out == OUTPUT_CONTENTS and output_count > 0:
-            pipeline = [
-                {"$unwind": "$promoted_aspects"},
-                {"$group": {
-                    "_id": "$promoted_aspects",
-                    "count": {"$sum": 1},
-                }},
-                {"$sort": {"count": -1}},
-            ]
-            aspect_dist = list(db[out].aggregate(pipeline))
-            if aspect_dist:
-                print(f"  Promoted aspect distribution:")
                 for item in aspect_dist:
                     print(f"    {item['_id']}: {item['count']}")
 
@@ -821,20 +642,15 @@ def main() -> None:
     try:
         if args.reprocess:
             print("[WARN] Dropping output collections for reprocessing...")
-            if args.pipeline in ("feedbacks", "both"):
-                db[OUTPUT_FEEDBACKS].drop()
-                print(f"  Dropped {OUTPUT_FEEDBACKS}")
-            if args.pipeline in ("contents", "both"):
-                db[OUTPUT_CONTENTS].drop()
-                print(f"  Dropped {OUTPUT_CONTENTS}")
+            db[OUTPUT_FEEDBACKS].drop()
+            print(f"  Dropped {OUTPUT_FEEDBACKS}")
             print()
 
         feedback_stats: dict[str, int] = {}
-        contents_stats: dict[str, int] = {}
         aspect_tokenizer = None
         aspect_model = None
 
-        if args.pipeline in ("feedbacks", "both"):
+        if args.pipeline == "feedbacks":
             aspect_source = _resolve_model_path(models_dir, ASPECT_MODEL_FOLDER, ASPECT_MODEL_ID)
             print(f"Loading aspect detection model...")
             aspect_tokenizer = AutoTokenizer.from_pretrained(aspect_source)
@@ -862,25 +678,6 @@ def main() -> None:
                 dry_run=args.dry_run,
             )
 
-        if args.pipeline in ("contents", "both"):
-            if aspect_model is None:
-                aspect_source = _resolve_model_path(models_dir, ASPECT_MODEL_FOLDER, ASPECT_MODEL_ID)
-                print(f"Loading aspect detection model...")
-                aspect_tokenizer = AutoTokenizer.from_pretrained(aspect_source)
-                aspect_model = AutoModelForSequenceClassification.from_pretrained(
-                    aspect_source, dtype=dtype,
-                ).to(device_str)
-                aspect_model.eval()
-                _validate_model_contract(aspect_model)
-
-            print()
-            contents_stats = run_contents_pipeline(
-                db,
-                aspect_tokenizer, aspect_model,
-                device_str, dtype, batch_size, args.threshold,
-                dry_run=args.dry_run,
-            )
-
         if args.dry_run:
             print(f"\n[DRY RUN] No data was written to MongoDB.")
         else:
@@ -891,9 +688,6 @@ def main() -> None:
                 print(f"  Feedbacks:  {feedback_stats['processed']} processed, "
                       f"{feedback_stats['written']} written, "
                       f"{feedback_stats.get('zero_aspect', 0)} zero-aspect")
-            if contents_stats:
-                print(f"  Contents:   {contents_stats['processed']} processed, "
-                      f"{contents_stats['written']} written")
             print(f"{'=' * 60}")
 
     finally:

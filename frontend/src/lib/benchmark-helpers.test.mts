@@ -2,74 +2,57 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { benchmarkResponseState } from "./benchmark-helpers.ts"
-import type { BenchmarkResponse } from "./types.ts"
+import type { BrandBenchmarkResponse } from "./types.ts"
 
-test("benchmark response handling distinguishes guarded and partial data", () => {
-  const base = {
+const thresholds = {
+  minimum_reviews: 30,
+  minimum_aspect_observations: 5,
+  delta_threshold: 0.1,
+}
+
+const brand = {
+  brand_id: 1,
+  brand_name: "One",
+  branch_entity_ids: [11],
+  review_count: 40,
+  observation_count: 80,
+  positive_count: 50,
+  negative_count: 10,
+  neutral_count: 20,
+  net_aspect_sentiment: 0.5,
+  review_share: 0.5,
+  avg_confidence: 0.9,
+  eligible: true,
+  warning: null,
+}
+
+function response(eligibleCount: number, brands = [brand]): BrandBenchmarkResponse {
+  return {
+    brands,
     aspects: [],
     insights: [],
     meta: {
-      filters: {
-        brands: [
-          { brand_id: 1, foodpanda_entity_ids: [11] },
-          { brand_id: 2, foodpanda_entity_ids: [22] },
-        ],
-        days: 30,
-      },
-      minimum_reviews: 30,
-      delta_threshold: 0.1,
-      sufficient_data: true,
-      eligible_brand_count: 2,
-      channel_shares_available: true,
+      selections: [
+        { brand_id: 1, branch_entity_ids: [11] },
+        { brand_id: 2, branch_entity_ids: [22] },
+      ],
+      days: 30,
+      thresholds,
+      eligible_count: eligibleCount,
       assumptions: [],
     },
   }
-  const brand = {
-    brand_id: 1,
-    brand_name: "One",
-    facebook_entity_id: 10,
-    foodpanda_entity_ids: [11],
-    review_count: 40,
-    eligible: true,
-    facebook_post_count: 5,
-    facebook_weighted_engagement: 100,
-    facebook_share: 0.5,
-    foodpanda_share: 0.5,
-    combined_share_of_voice: 0.5,
-    net_sentiment: 0.2,
-    warning: null,
-  }
+}
 
+test("benchmark response handling distinguishes guarded and partial data", () => {
   assert.equal(
-    benchmarkResponseState({
-      ...base,
-      brands: [brand, { ...brand, brand_id: 2 }],
-    } as BenchmarkResponse),
+    benchmarkResponseState(response(2, [brand, { ...brand, brand_id: 2 }])),
     "ready"
   )
   assert.equal(
-    benchmarkResponseState({
-      ...base,
-      brands: [
-        brand,
-        {
-          ...brand,
-          brand_id: 2,
-          eligible: false,
-          net_sentiment: null,
-          review_count: 5,
-        },
-      ],
-      meta: { ...base.meta, eligible_brand_count: 1, sufficient_data: false },
-    } as BenchmarkResponse),
+    benchmarkResponseState(response(1, [brand, { ...brand, brand_id: 2, eligible: false }])),
     "partial"
   )
-  assert.equal(
-    benchmarkResponseState({
-      ...base,
-      brands: [{ ...brand, eligible: false }],
-      meta: { ...base.meta, eligible_brand_count: 0, sufficient_data: false },
-    } as BenchmarkResponse),
-    "insufficient"
-  )
+  assert.equal(benchmarkResponseState(response(0)), "insufficient")
+  assert.equal(benchmarkResponseState(undefined), "empty")
 })

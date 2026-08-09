@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 import logging
@@ -95,22 +95,17 @@ _LAST_LLM_ERROR: str | None = None
 
 _ANALYTICS_SCHEMA = """\
 Tables and columns:
-- dim_entities(entity_id, entity_name, platform, platform_metadata)
+- dim_entities(entity_id, entity_name, platform, platform_entity_key, platform_metadata)
 - fact_review_absa_results(result_id, feedback_id, entity_id, feedback_timestamp,
   raw_text, aspect_category, sentiment_label, confidence_score)
-- fact_social_posts(post_id, entity_id, post_timestamp, post_text, total_reactions,
-  like_count, love_count, haha_count, sad_count, angry_count, care_count,
-  wow_count, shares_count, comments_count, positivity_ratio, negativity_ratio)
-- dim_brands(brand_id, brand_name, facebook_entity_id)
-- bridge_brand_foodpanda_shops(brand_id, entity_id)
+- dim_brands(brand_id, brand_name)
+- bridge_brand_branches(brand_id, entity_id)
 Views and columns:
 - v_entity_sentiment_overview(entity_id, entity_name, platform, total_reviews,
   positive_count, negative_count, neutral_count, positive_ratio, negative_ratio, avg_confidence)
 - v_aspect_breakdown(aspect_category, sentiment_label, count, avg_confidence)
 - v_sentiment_daily_trends(feedback_date, entity_id, entity_name, platform,
   total_reviews, positive_count, negative_count, neutral_count, positive_ratio)
-- v_facebook_engagement(entity_id, entity_name, total_posts, total_reactions,
-  total_shares, total_comments, avg_positivity_ratio, avg_negativity_ratio)
 - v_entity_aspect_summary(entity_id, entity_name, platform, aspect_category,
   sentiment_label, count)
 """
@@ -119,12 +114,12 @@ _BUSINESS_CONTEXT = """\
 Additional context:
 - Aspect categories: product_quality, fulfillment_and_speed, price_and_value, staff_and_service, variety_and_availability
 - Sentiment labels: Positive, Negative, Neutral
-- Platforms: facebook, foodpanda
+- Platform: foodpanda
 - Prefer views (v_*) for aggregate/overview questions. Use base tables for detailed drill-down queries (e.g., raw review text).
-- Foreign keys: fact_review_absa_results.entity_id → dim_entities.entity_id; fact_social_posts.entity_id → dim_entities.entity_id; dim_brands.facebook_entity_id → dim_entities.entity_id; bridge_brand_foodpanda_shops.brand_id → dim_brands.brand_id; bridge_brand_foodpanda_shops.entity_id → dim_entities.entity_id.
-- A branch means a Foodpanda shop mapped through bridge_brand_foodpanda_shops. For questions about branches of a named brand, join dim_brands → bridge_brand_foodpanda_shops → the entity/view and filter dim_brands.brand_name. Do not rank unrelated entities.
-- Preserve every scope in the question, including brand, branch, entity, platform, aspect, sentiment, and date range. Never silently drop a requested filter.
-- Use COUNT(DISTINCT (entity_id, feedback_id)) when counting distinct reviews from fact_review_absa_results."""
+- Foreign keys: fact_review_absa_results.entity_id -> dim_entities.entity_id; bridge_brand_branches.brand_id -> dim_brands.brand_id; bridge_brand_branches.entity_id -> dim_entities.entity_id.
+- A branch is a Foodpanda restaurant listing mapped through bridge_brand_branches. Preserve brand scope when ranking branches. Do not rank unrelated entities.
+- Net aspect sentiment is (positive observations - negative observations) / classified observations; neutral remains in the denominator.
+- Use COUNT(DISTINCT (entity_id, feedback_id)) for reviews. Do not rank branches below 10 reviews or brands below 30 reviews."""
 
 
 def _build_system_prompt() -> str:
@@ -133,6 +128,7 @@ def _build_system_prompt() -> str:
         "Given a natural-language question, write a single SELECT query against PostgreSQL.\n"
         "Rules: ONLY SELECT. No DML, no DDL. Use LIMIT 100 max.\n"
         "The SQL must answer the exact question and retain every named filter.\n"
+        "Never silently drop a requested filter.\n"
         "Return ONLY the raw SQL — no markdown fences, no explanation, no commentary.\n\n"
         f"Database schema:\n{_ANALYTICS_SCHEMA}\n\n"
         f"{_BUSINESS_CONTEXT}"
@@ -241,7 +237,7 @@ def validate_question_scope(question: str, sql: str) -> None:
         return
 
     lowered_sql = sql.lower()
-    required_relations = {"dim_brands", "bridge_brand_foodpanda_shops"}
+    required_relations = {"dim_brands", "bridge_brand_branches"}
     if not required_relations.issubset(set(re.findall(r"\b[a-z_]+\b", lowered_sql))):
         raise QueryScopeMismatch(
             "Generated SQL did not preserve the requested brand branch filter"
@@ -280,25 +276,25 @@ def _translate(explanation: str, language: str) -> str:
         return explanation
     translations = {
         "Here are the most frequently detected aspect and sentiment pairs.": (
-            "အများဆုံး တွေ့ရှိထားသော အကြောင်းအရာနှင့် စိတ်ခံစားမှု အတွဲများကို "
-            "ဖော်ပြထားပါသည်။"
+            "á€¡á€™á€»á€¬á€¸á€†á€¯á€¶á€¸ á€á€½á€±á€·á€›á€¾á€­á€‘á€¬á€¸á€žá€±á€¬ á€¡á€€á€¼á€±á€¬á€„á€ºá€¸á€¡á€›á€¬á€”á€¾á€„á€·á€º á€…á€­á€á€ºá€á€¶á€…á€¬á€¸á€™á€¾á€¯ á€¡á€á€½á€²á€™á€»á€¬á€¸á€€á€­á€¯ "
+            "á€–á€±á€¬á€ºá€•á€¼á€‘á€¬á€¸á€•á€«á€žá€Šá€ºá‹"
         ),
         "This is the daily sentiment trend for the last 30 days.": (
-            "လွန်ခဲ့သော ရက် ၃၀ အတွင်း နေ့စဉ် စိတ်ခံစားမှု လမ်းကြောင်းဖြစ်ပါသည်။"
+            "á€œá€½á€”á€ºá€á€²á€·á€žá€±á€¬ á€›á€€á€º áƒá€ á€¡á€á€½á€„á€ºá€¸ á€”á€±á€·á€…á€‰á€º á€…á€­á€á€ºá€á€¶á€…á€¬á€¸á€™á€¾á€¯ á€œá€™á€ºá€¸á€€á€¼á€±á€¬á€„á€ºá€¸á€–á€¼á€…á€ºá€•á€«á€žá€Šá€ºá‹"
         ),
         "Entities are ranked by negative-review ratio, with review volume used as the tie-breaker.": (
-            "အဖွဲ့အစည်းများကို အနုတ်လက္ခဏာ သုံးသပ်ချက်အချိုးအလိုက် စီထားပြီး "
-            "အချိုးတူပါက သုံးသပ်ချက်အရေအတွက်ဖြင့် ဆုံးဖြတ်ထားပါသည်။"
+            "á€¡á€–á€½á€²á€·á€¡á€…á€Šá€ºá€¸á€™á€»á€¬á€¸á€€á€­á€¯ á€¡á€”á€¯á€á€ºá€œá€€á€¹á€á€á€¬ á€žá€¯á€¶á€¸á€žá€•á€ºá€á€»á€€á€ºá€¡á€á€»á€­á€¯á€¸á€¡á€œá€­á€¯á€€á€º á€…á€®á€‘á€¬á€¸á€•á€¼á€®á€¸ "
+            "á€¡á€á€»á€­á€¯á€¸á€á€°á€•á€«á€€ á€žá€¯á€¶á€¸á€žá€•á€ºá€á€»á€€á€ºá€¡á€›á€±á€¡á€á€½á€€á€ºá€–á€¼á€„á€·á€º á€†á€¯á€¶á€¸á€–á€¼á€á€ºá€‘á€¬á€¸á€•á€«á€žá€Šá€ºá‹"
         ),
         "Entities are ranked by positive-review ratio, with review volume used as the tie-breaker.": (
-            "အဖွဲ့အစည်းများကို အပြုသဘော သုံးသပ်ချက်အချိုးအလိုက် စီထားပြီး "
-            "အချိုးတူပါက သုံးသပ်ချက်အရေအတွက်ဖြင့် ဆုံးဖြတ်ထားပါသည်။"
+            "á€¡á€–á€½á€²á€·á€¡á€…á€Šá€ºá€¸á€™á€»á€¬á€¸á€€á€­á€¯ á€¡á€•á€¼á€¯á€žá€˜á€±á€¬ á€žá€¯á€¶á€¸á€žá€•á€ºá€á€»á€€á€ºá€¡á€á€»á€­á€¯á€¸á€¡á€œá€­á€¯á€€á€º á€…á€®á€‘á€¬á€¸á€•á€¼á€®á€¸ "
+            "á€¡á€á€»á€­á€¯á€¸á€á€°á€•á€«á€€ á€žá€¯á€¶á€¸á€žá€•á€ºá€á€»á€€á€ºá€¡á€›á€±á€¡á€á€½á€€á€ºá€–á€¼á€„á€·á€º á€†á€¯á€¶á€¸á€–á€¼á€á€ºá€‘á€¬á€¸á€•á€«á€žá€Šá€ºá‹"
         ),
         "Here is the current sentiment overview by entity.": (
-            "အဖွဲ့အစည်းအလိုက် လက်ရှိ စိတ်ခံစားမှု အနှစ်ချုပ်ကို ဖော်ပြထားပါသည်။"
+            "á€¡á€–á€½á€²á€·á€¡á€…á€Šá€ºá€¸á€¡á€œá€­á€¯á€€á€º á€œá€€á€ºá€›á€¾á€­ á€…á€­á€á€ºá€á€¶á€…á€¬á€¸á€™á€¾á€¯ á€¡á€”á€¾á€…á€ºá€á€»á€¯á€•á€ºá€€á€­á€¯ á€–á€±á€¬á€ºá€•á€¼á€‘á€¬á€¸á€•á€«á€žá€Šá€ºá‹"
         ),
         "Here are the results for your query.": (
-            "သင့်မေးခွန်းအတွက် ရလဒ်များကို ဖော်ပြထားပါသည်။"
+            "á€žá€„á€·á€ºá€™á€±á€¸á€á€½á€”á€ºá€¸á€¡á€á€½á€€á€º á€›á€œá€’á€ºá€™á€»á€¬á€¸á€€á€­á€¯ á€–á€±á€¬á€ºá€•á€¼á€‘á€¬á€¸á€•á€«á€žá€Šá€ºá‹"
         ),
     }
     return translations.get(explanation, explanation)
@@ -340,8 +336,8 @@ def _clarification(normalized: str, has_history: bool, language: str) -> str | N
     if is_vague and not has_history:
         if language == "my":
             return (
-                "ဘယ်အဖွဲ့အစည်း၊ အချိန်ကာလ သို့မဟုတ် စိတ်ခံစားမှုကို "
-                "ဆန်းစစ်လိုပါသလဲ။"
+                "á€˜á€šá€ºá€¡á€–á€½á€²á€·á€¡á€…á€Šá€ºá€¸áŠ á€¡á€á€»á€­á€”á€ºá€€á€¬á€œ á€žá€­á€¯á€·á€™á€Ÿá€¯á€á€º á€…á€­á€á€ºá€á€¶á€…á€¬á€¸á€™á€¾á€¯á€€á€­á€¯ "
+                "á€†á€”á€ºá€¸á€…á€…á€ºá€œá€­á€¯á€•á€«á€žá€œá€²á‹"
             )
         return (
             "Which entity, date range, or sentiment should I analyze? "
@@ -419,7 +415,7 @@ def _keyword_route(
                 "SELECT overview.entity_id, overview.entity_name, overview.platform, "
                 "overview.total_reviews, overview.negative_count, overview.negative_ratio "
                 "FROM v_entity_sentiment_overview overview "
-                "JOIN bridge_brand_foodpanda_shops bridge "
+                "JOIN bridge_brand_branches bridge "
                 "ON bridge.entity_id = overview.entity_id "
                 "JOIN dim_brands brand ON brand.brand_id = bridge.brand_id "
                 f"WHERE LOWER(brand.brand_name) = LOWER({brand_sql}) "
@@ -454,7 +450,7 @@ def _keyword_route(
                 "SELECT overview.entity_id, overview.entity_name, overview.platform, "
                 "overview.total_reviews, overview.positive_count, overview.positive_ratio "
                 "FROM v_entity_sentiment_overview overview "
-                "JOIN bridge_brand_foodpanda_shops bridge "
+                "JOIN bridge_brand_branches bridge "
                 "ON bridge.entity_id = overview.entity_id "
                 "JOIN dim_brands brand ON brand.brand_id = bridge.brand_id "
                 f"WHERE LOWER(brand.brand_name) = LOWER({brand_sql}) "
@@ -482,8 +478,8 @@ def _keyword_route(
         sql = (
             "SELECT table_name, column_name, data_type FROM information_schema.columns "
             "WHERE table_schema = 'public' AND table_name IN "
-            "('dim_entities', 'dim_brands', 'bridge_brand_foodpanda_shops', "
-            "'fact_review_absa_results', 'fact_social_posts') "
+            "('dim_entities', 'dim_brands', 'bridge_brand_branches', "
+            "'fact_review_absa_results') "
             "ORDER BY table_name, ordinal_position LIMIT 100"
         )
         explanation = (
@@ -503,7 +499,10 @@ def _keyword_route(
     elif re.search(r"\b(how many|count|total)\b", routing_text) and re.search(
         r"\bentities\b|\bshops?\b", routing_text
     ):
-        sql = "SELECT COUNT(*)::int AS total_entities FROM dim_entities"
+        sql = (
+            "SELECT COUNT(*)::int AS total_entities FROM dim_entities "
+            "WHERE platform = 'foodpanda'"
+        )
         explanation = "This is the total number of entities in the dataset."
         chart = None
     elif re.search(r"\b(how many|count|total)\b", routing_text) and re.search(
@@ -512,17 +511,6 @@ def _keyword_route(
         sql = "SELECT COUNT(*)::int AS total_brands FROM dim_brands"
         explanation = "This is the total number of mapped brands in the dataset."
         chart = None
-    elif "engagement" in routing_text or "reaction" in routing_text:
-        sql = (
-            "SELECT entity_id, entity_name, total_posts, total_reactions, "
-            "total_shares, total_comments, avg_positivity_ratio, "
-            "avg_negativity_ratio FROM v_facebook_engagement "
-            "ORDER BY total_reactions DESC NULLS LAST LIMIT 20"
-        )
-        explanation = "Here is Facebook engagement ranked by total reactions."
-        chart = ChatChartSpec(
-            type="bar", x_key="entity_name", y_keys=["total_reactions"]
-        )
     elif (
         "sentiment overview" in routing_text
         or "compare entities" in routing_text
@@ -671,7 +659,7 @@ async def query_data(
         else:
             error = (
                 "I can answer questions about aspects, trends, sentiment rankings, "
-                "and engagement. For other questions, configure GOOGLE_API_KEY in "
+                "and branch review sentiment. For other questions, configure GOOGLE_API_KEY in "
                 "your .env file to enable AI-powered SQL generation."
             )
         return ChatResponse(

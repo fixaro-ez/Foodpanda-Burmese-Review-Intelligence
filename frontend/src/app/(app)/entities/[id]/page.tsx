@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useParams, useSearchParams } from "next/navigation"
 import Link from "next/link"
@@ -60,7 +60,6 @@ export default function EntityDetailPage() {
     acc[item.aspect_category].push(item)
     return acc
   }, {} as Record<string, typeof data.aspects>) ?? {}
-  const isFacebook = data?.platform === "facebook"
 
   return (
     <div className="space-y-6 pb-24">
@@ -83,89 +82,29 @@ export default function EntityDetailPage() {
               )}
             </h1>
             {data && (
-              <Badge variant={data.platform === "facebook" ? "default" : "secondary"}>
-                {data.platform}
-              </Badge>
+              <Badge variant="secondary">Foodpanda branch</Badge>
             )}
           </div>
-          <p className="text-muted-foreground text-sm mt-1">Entity detail overview</p>
+          <p className="text-muted-foreground text-sm mt-1">Branch review evidence</p>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{isFacebook ? "Total Posts" : "Total Reviews"}</CardDescription>
-            {loading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : (
-              <CardTitle className="text-2xl">
-                {(isFacebook ? data?.total_posts : data?.total_reviews)?.toLocaleString() ?? "—"}
-              </CardTitle>
-            )}
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{isFacebook ? "Total Reactions" : "Positive Ratio"}</CardDescription>
-            {loading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : isFacebook ? (
-              <CardTitle className="text-2xl">
-                {data?.total_reactions?.toLocaleString() ?? "—"}
-              </CardTitle>
-            ) : (
-              <CardTitle className="text-2xl text-sentiment-positive-foreground">
-                {data?.positive_ratio != null
-                  ? `${(data.positive_ratio * 100).toFixed(1)}%`
-                  : "—"}
-              </CardTitle>
-            )}
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{isFacebook ? "Total Shares" : "Negative Ratio"}</CardDescription>
-            {loading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : isFacebook ? (
-              <CardTitle className="text-2xl">
-                {data?.total_shares?.toLocaleString() ?? "—"}
-              </CardTitle>
-            ) : (
-              <CardTitle className="text-2xl text-sentiment-negative-foreground">
-                {data?.negative_ratio != null
-                  ? `${(data.negative_ratio * 100).toFixed(1)}%`
-                  : "—"}
-              </CardTitle>
-            )}
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{isFacebook ? "Total Comments" : "Avg Confidence"}</CardDescription>
-            {loading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : isFacebook ? (
-              <CardTitle className="text-2xl">
-                {data?.total_comments?.toLocaleString() ?? "—"}
-              </CardTitle>
-            ) : (
-              <CardTitle className="text-2xl">
-                {data?.avg_confidence != null
-                  ? `${(data.avg_confidence * 100).toFixed(1)}%`
-                  : "—"}
-              </CardTitle>
-            )}
-          </CardHeader>
-        </Card>
+        {[
+          ["Total reviews", data?.total_reviews.toLocaleString() ?? "—", ""],
+          ["Positive ratio", data?.positive_ratio != null ? `${(data.positive_ratio * 100).toFixed(1)}%` : "—", "text-sentiment-positive"],
+          ["Negative ratio", data?.negative_ratio != null ? `${(data.negative_ratio * 100).toFixed(1)}%` : "—", "text-sentiment-negative"],
+          ["Average confidence", data?.avg_confidence != null ? `${(data.avg_confidence * 100).toFixed(1)}%` : "—", ""],
+        ].map(([label, value, className]) => (
+          <Card key={label}>
+            <CardHeader className="pb-2">
+              <CardDescription>{label}</CardDescription>
+              {loading ? <Skeleton className="h-8 w-20" /> : <CardTitle className={`text-2xl ${className}`}>{value}</CardTitle>}
+            </CardHeader>
+          </Card>
+        ))}
       </div>
 
-      {!isFacebook && (
-        <>
       <Card>
         <CardHeader>
           <CardTitle>Aspect Sentiment Breakdown</CardTitle>
@@ -194,7 +133,7 @@ export default function EntityDetailPage() {
                       <span className="text-sm font-medium">
                         {ASPECT_LABELS[aspect] ?? aspect}
                       </span>
-                      <span className="text-xs text-muted-foreground">{total} reviews</span>
+                      <span className="text-xs text-muted-foreground">{total} observations</span>
                     </div>
                     <div className="flex h-6 w-full overflow-hidden rounded-md" role="img" aria-label={`${ASPECT_LABELS[aspect] ?? aspect}: ${positive} positive, ${neutral} neutral, ${negative} negative`}>
                       {positive > 0 && (
@@ -241,8 +180,6 @@ export default function EntityDetailPage() {
         aspect={aspect}
         focusFeedbackId={focusFeedbackId}
       />
-        </>
-      )}
     </div>
   )
 }

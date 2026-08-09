@@ -1,5 +1,5 @@
 export type DetectedScrapeUrl = {
-  source: "facebook" | "foodpanda" | null
+  source: "foodpanda" | null
   name: string
 }
 
@@ -8,15 +8,9 @@ export function detectScrapeUrl(value: string): DetectedScrapeUrl {
     const url = new URL(value)
     if (url.protocol !== "https:") return { source: null, name: "" }
     const hostname = url.hostname.toLowerCase()
-    const source =
-      hostname === "facebook.com" || hostname.endsWith(".facebook.com")
-        ? "facebook"
-        : hostname.includes("foodpanda.")
-          ? "foodpanda"
-          : null
+    const source = hostname.includes("foodpanda.") ? "foodpanda" : null
     if (!source) return { source: null, name: "" }
     if (
-      source === "foodpanda" &&
       !/^\/(?:[a-z]{2}\/)?restaurant\/[a-z0-9]{4}\/[^/]+(?:\/reviews)?\/?$/i.test(
         url.pathname
       )
@@ -24,21 +18,13 @@ export function detectScrapeUrl(value: string): DetectedScrapeUrl {
       return { source: null, name: "" }
     }
     const ignored = new Set([
-      "pages",
-      "posts",
-      "photos",
-      "videos",
       "restaurant",
       "restaurants",
     ])
     const parts = decodeURIComponent(url.pathname)
       .split("/")
       .filter((part) => part && !ignored.has(part.toLowerCase()))
-    const slug = source === "foodpanda" ? parts.at(-1) : parts[0]
-    const normalizedSlug =
-      source === "foodpanda"
-        ? (slug ?? "")
-        : (slug ?? "").replace(/^[a-z0-9]{5,12}-/i, "")
+    const normalizedSlug = parts.at(-1) ?? ""
     const name = normalizedSlug
       .replaceAll(/[-_.]+/g, " ")
       .replace(/\b\w/g, (letter) => letter.toUpperCase())
