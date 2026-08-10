@@ -19,9 +19,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import sys
 from contextlib import nullcontext
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,15 @@ from pymongo import MongoClient, ReplaceOne
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from burmese_absa.mongo_config import MONGO_URI
+from nlp.model_sources import (
+    ASPECT_MODEL_FOLDER,
+    ASPECT_MODEL_ID,
+    DEFAULT_MODELS_DIR,
+    SENTIMENT_MODEL_FOLDER,
+    SENTIMENT_MODEL_ID,
+    local_checkpoint_is_complete,
+    resolve_model_source,
+)
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -56,14 +65,7 @@ ASPECT_LABELS = [
 
 SENTIMENT_LABELS = ["Negative", "Neutral", "Positive"]
 
-ASPECT_MODEL_ID = "Fixaro/myanmar-absa-aspect-detection"
-SENTIMENT_MODEL_ID = "Fixaro/myanmar-absa-sentiment-classification"
-
-ASPECT_MODEL_FOLDER = "stage1_xlm_roberta_base"
-SENTIMENT_MODEL_FOLDER = "stage2_xlm_roberta_base"
-
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODELS_DIR = REPO_ROOT / "models"
 
 DEFAULT_THRESHOLD = 0.5
 MODEL_MAX_LENGTH = 128
@@ -71,6 +73,17 @@ GPU_BATCH_SIZE = 32
 CPU_BATCH_SIZE = 8
 ABSA_PIPELINE_VERSION = "2026-08-04-five-aspect-v2"
 ASPECT_TAXONOMY_VERSION = "five-aspect-v1"
+
+
+@dataclass
+class ABSAModelRuntime:
+    aspect_tokenizer: Any
+    aspect_model: Any
+    sentiment_tokenizer: Any
+    sentiment_model: Any
+    device: str
+    dtype: torch.dtype
+    batch_size: int
 
 
 def _validate_model_contract(
@@ -254,13 +267,72 @@ def _resolve_model_path(
     folder: str,
     hub_id: str,
 ) -> str:
+    source = resolve_model_source(models_dir, folder, hub_id)
+    if source != hub_id:
+        print(f"  Loading from local: {source}")
+        return source
     if models_dir is not None:
         local = models_dir / folder
-        if local.exists() and (local / "config.json").exists():
-            print(f"  Loading from local: {local}")
-            return str(local)
+        if local.exists() and not local_checkpoint_is_complete(local):
+            print(f"  Local checkpoint is incomplete, ignoring: {local}")
     print(f"  Downloading from HuggingFace: {hub_id}")
     return hub_id
+
+
+def load_absa_runtime(
+    *,
+    models_dir: Path | None = None,
+    device: str = "auto",
+    batch_size: int | None = None,
+) -> ABSAModelRuntime:
+    """Load both model stages once for reuse by CLI or backend workers."""
+    device_str, dtype, default_batch = detect_device()
+    if device != "auto":
+        device_str = device
+        if device_str == "cuda" and not torch.cuda.is_available():
+            print("[WARN] CUDA requested but not available, falling back to CPU")
+            device_str = "cpu"
+        if device_str == "cuda":
+            dtype = torch.bfloat16
+            default_batch = GPU_BATCH_SIZE
+        else:
+            dtype = torch.float32
+            default_batch = CPU_BATCH_SIZE
+
+    if models_dir is None and DEFAULT_MODELS_DIR.exists():
+        models_dir = DEFAULT_MODELS_DIR
+
+    aspect_source = _resolve_model_path(
+        models_dir, ASPECT_MODEL_FOLDER, ASPECT_MODEL_ID
+    )
+    print("Loading aspect detection model...")
+    aspect_tokenizer = AutoTokenizer.from_pretrained(aspect_source)
+    aspect_model = AutoModelForSequenceClassification.from_pretrained(
+        aspect_source, dtype=dtype,
+    ).to(device_str)
+    aspect_model.eval()
+    _validate_model_contract(aspect_model)
+
+    sentiment_source = _resolve_model_path(
+        models_dir, SENTIMENT_MODEL_FOLDER, SENTIMENT_MODEL_ID
+    )
+    print("Loading sentiment model...")
+    sentiment_tokenizer = AutoTokenizer.from_pretrained(sentiment_source)
+    sentiment_model = AutoModelForSequenceClassification.from_pretrained(
+        sentiment_source, dtype=dtype,
+    ).to(device_str)
+    sentiment_model.eval()
+    _validate_model_contract(aspect_model, sentiment_model)
+
+    return ABSAModelRuntime(
+        aspect_tokenizer=aspect_tokenizer,
+        aspect_model=aspect_model,
+        sentiment_tokenizer=sentiment_tokenizer,
+        sentiment_model=sentiment_model,
+        device=device_str,
+        dtype=dtype,
+        batch_size=batch_size or default_batch,
+    )
 
 
 def predict_aspects(
@@ -647,36 +719,25 @@ def main() -> None:
             print()
 
         feedback_stats: dict[str, int] = {}
-        aspect_tokenizer = None
-        aspect_model = None
 
         if args.pipeline == "feedbacks":
-            aspect_source = _resolve_model_path(models_dir, ASPECT_MODEL_FOLDER, ASPECT_MODEL_ID)
-            print(f"Loading aspect detection model...")
-            aspect_tokenizer = AutoTokenizer.from_pretrained(aspect_source)
-            aspect_model = AutoModelForSequenceClassification.from_pretrained(
-                aspect_source, dtype=dtype,
-            ).to(device_str)
-            aspect_model.eval()
-            _validate_model_contract(aspect_model)
-
-            sentiment_source = _resolve_model_path(models_dir, SENTIMENT_MODEL_FOLDER, SENTIMENT_MODEL_ID)
-            print(f"Loading sentiment model...")
-            sentiment_tokenizer = AutoTokenizer.from_pretrained(sentiment_source)
-            sentiment_model = AutoModelForSequenceClassification.from_pretrained(
-                sentiment_source, dtype=dtype,
-            ).to(device_str)
-            sentiment_model.eval()
-            _validate_model_contract(aspect_model, sentiment_model)
-
-            print()
-            feedback_stats = run_feedbacks_pipeline(
-                db,
-                aspect_tokenizer, aspect_model,
-                sentiment_tokenizer, sentiment_model,
-                device_str, dtype, batch_size, args.threshold,
-                dry_run=args.dry_run,
-            )
+            if not get_pending_feedback_ids(db, args.threshold):
+                print("[FEEDBACKS] No unprocessed documents found.")
+            else:
+                runtime = load_absa_runtime(
+                    models_dir=models_dir,
+                    device=args.device,
+                    batch_size=args.batch_size,
+                )
+                print()
+                feedback_stats = run_feedbacks_pipeline(
+                    db,
+                    runtime.aspect_tokenizer, runtime.aspect_model,
+                    runtime.sentiment_tokenizer, runtime.sentiment_model,
+                    runtime.device, runtime.dtype, runtime.batch_size,
+                    args.threshold,
+                    dry_run=args.dry_run,
+                )
 
         if args.dry_run:
             print(f"\n[DRY RUN] No data was written to MongoDB.")

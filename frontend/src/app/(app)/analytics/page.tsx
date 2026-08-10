@@ -85,9 +85,9 @@ export default function AnalyticsPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="min-w-0">
             <CardHeader>
-              <CardTitle>Weekly sentiment balance</CardTitle>
+              <CardTitle>Sentiment balance</CardTitle>
               <CardDescription>
-                Positive and neutral above zero; negative below
+                Switch between weekly and monthly review patterns
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -110,6 +110,7 @@ export default function AnalyticsPage() {
               ) : (
                 <SentimentTrendChart
                   data={trendsData?.trends ?? []}
+                  days={days}
                   loading={loadingTrends}
                 />
               )}

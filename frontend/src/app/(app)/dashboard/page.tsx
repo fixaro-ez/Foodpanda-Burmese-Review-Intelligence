@@ -65,9 +65,9 @@ export default function DashboardPage() {
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(320px,1fr)]">
         <Card id="panel-trends" className="min-w-0 scroll-mt-36">
           <CardHeader>
-            <CardTitle>Weekly sentiment balance</CardTitle>
+            <CardTitle>Sentiment balance</CardTitle>
             <CardDescription>
-              Positive and neutral above zero; negative below
+              Switch between weekly and monthly review patterns
             </CardDescription>
           </CardHeader>
           <CardContent className="min-w-0">
@@ -76,6 +76,7 @@ export default function DashboardPage() {
             ) : (
               <SentimentTrendChart
                 data={trends.data?.trends ?? []}
+                days={days}
                 loading={trends.loading}
               />
             )}

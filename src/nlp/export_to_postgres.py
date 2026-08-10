@@ -63,12 +63,13 @@ def export_dim_entities(db, cursor, dry_run: bool = False) -> int:
     if dry_run:
         print(f"[dim_entities] Would upsert {len(branches)} Foodpanda branches")
         return len(branches)
-    for key, branch in branches.items():
-        cursor.execute(
+    if branches:
+        psycopg2.extras.execute_values(
+            cursor,
             """
             INSERT INTO dim_entities (
                 entity_name, platform, platform_entity_key, platform_metadata
-            ) VALUES (%s, 'foodpanda', %s, %s::jsonb)
+            ) VALUES %s
             ON CONFLICT (platform, platform_entity_key)
                 WHERE platform_entity_key IS NOT NULL
             DO UPDATE
@@ -76,31 +77,45 @@ def export_dim_entities(db, cursor, dry_run: bool = False) -> int:
                 platform_metadata = COALESCE(dim_entities.platform_metadata, '{}'::jsonb)
                     || EXCLUDED.platform_metadata
             """,
-            (branch["entity_name"], key, json.dumps(branch["metadata"])),
+            [
+                (branch["entity_name"], key, json.dumps(branch["metadata"]))
+                for key, branch in branches.items()
+            ],
+            template="(%s, 'foodpanda', %s, %s::jsonb)",
+            page_size=500,
         )
     return len(branches)
 
 
-def _entity_id(cursor, key: str) -> int:
+def _entity_ids(cursor, keys: set[str]) -> dict[str, int]:
+    """Resolve every branch in one round trip instead of one query per review."""
+    if not keys:
+        return {}
     cursor.execute(
-        "SELECT entity_id FROM dim_entities WHERE platform = 'foodpanda' AND platform_entity_key = %s",
-        (key,),
+        "SELECT platform_entity_key, entity_id FROM dim_entities "
+        "WHERE platform = 'foodpanda' AND platform_entity_key = ANY(%s)",
+        (list(keys),),
     )
-    row = cursor.fetchone()
-    if row is None:
-        raise RuntimeError(f"Foodpanda branch entity was not exported: {key}")
-    return int(row[0])
+    resolved = {str(key): int(entity_id) for key, entity_id in cursor.fetchall()}
+    missing = sorted(keys - resolved.keys())
+    if missing:
+        raise RuntimeError(
+            "Foodpanda branch entities were not exported: " + ", ".join(missing)
+        )
+    return resolved
 
 
 def export_fact_reviews(db, cursor, dry_run: bool = False) -> int:
     docs = list(db[OUTPUT_FEEDBACKS].find({}))
     rows: list[tuple[Any, ...]] = []
     feedback_ids: list[str] = []
+    branch_keys = {_branch_key(doc) for doc in docs}
+    entity_ids = {} if dry_run else _entity_ids(cursor, branch_keys)
     for doc in docs:
         feedback_id = str(doc.get("feedback_id") or doc["_id"])
         feedback_ids.append(feedback_id)
         key = _branch_key(doc)
-        entity_id = None if dry_run else _entity_id(cursor, key)
+        entity_id = None if dry_run else entity_ids[key]
         common = (
             feedback_id, entity_id, doc.get("feedback_timestamp"), doc.get("raw_text")
         )
@@ -122,15 +137,16 @@ def export_fact_reviews(db, cursor, dry_run: bool = False) -> int:
             (feedback_ids,),
         )
     if rows:
-        psycopg2.extras.execute_batch(
+        psycopg2.extras.execute_values(
             cursor,
             """
             INSERT INTO fact_review_absa_results (
                 feedback_id, entity_id, feedback_timestamp, raw_text,
                 aspect_category, sentiment_label, confidence_score
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ) VALUES %s
             """,
-            rows, page_size=500,
+            rows,
+            page_size=1000,
         )
     return len(rows)
 

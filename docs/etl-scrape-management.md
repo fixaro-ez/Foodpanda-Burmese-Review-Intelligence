@@ -18,8 +18,19 @@ cannot launch a second concurrent run for the same target.
 The readiness surface checks only:
 
 - MongoDB
-- five-aspect and sentiment models
+- five-aspect and sentiment model sources (complete local checkpoints when
+  present, otherwise the two public Hugging Face checkpoints)
 - PostgreSQL
+
+The repository intentionally ignores the multi-gigabyte `models/` directory.
+On a fresh clone, the first ABSA run downloads and caches both checkpoints, so
+Internet access is required for that first run only.
+
+The backend also retains the loaded model pair for later scrape runs. A backend
+restart makes the next ABSA run cold again, but subsequent runs reuse the warm
+models. PostgreSQL publication resolves all branch IDs in one query and uses
+bulk inserts; it must not perform one remote lookup per review. The scrape UI
+reports cleaning, model/ABSA, export, and finalization as separate phases.
 
 No unrelated credential or content-pipeline status belongs in readiness.
 

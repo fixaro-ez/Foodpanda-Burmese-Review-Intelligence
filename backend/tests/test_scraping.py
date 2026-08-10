@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from pydantic import ValidationError
@@ -27,6 +29,16 @@ class _Pool:
 
     def acquire(self):
         return _AsyncContext(self.connection)
+
+
+class _ReadinessConnection:
+    async def fetchval(self, _query):
+        return 1
+
+
+class _MongoClient:
+    def close(self):
+        pass
 
 
 class _HistoryConnection:
@@ -68,6 +80,27 @@ class ScrapeValidationTests(unittest.TestCase):
 
 
 class ScrapeWorkerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fresh_clone_is_ready_to_use_hugging_face_models(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch.object(scraping, "REPO_ROOT", Path(temp_dir)),
+                patch.object(
+                    scraping,
+                    "_get_mongo_client",
+                    return_value=_MongoClient(),
+                ),
+                patch.object(
+                    scraping,
+                    "get_pool",
+                    return_value=_Pool(_ReadinessConnection()),
+                ),
+            ):
+                readiness = await scraping.get_scrape_readiness()
+
+        self.assertTrue(readiness.models_ready)
+        self.assertTrue(readiness.pipeline_ready)
+        self.assertIn("Hugging Face", readiness.pipeline_message)
+
     async def test_worker_receives_limit_and_full_pipeline_is_review_only(self):
         ready = ScrapeReadiness(
             ready=True, mongodb_ready=True, pipeline_ready=True,
@@ -89,9 +122,13 @@ class ScrapeWorkerTests(unittest.IsolatedAsyncioTestCase):
         worker.assert_called_once_with(
             "https://www.foodpanda.com.mm/restaurant/abcd/example", "Example", 7, True
         )
-        full_etl.assert_awaited_once_with(
-            reprocess=False, threshold=0.5, user_id=None, target="feedbacks"
-        )
+        full_etl.assert_awaited_once()
+        full_etl_kwargs = full_etl.await_args.kwargs
+        self.assertEqual(full_etl_kwargs["reprocess"], False)
+        self.assertEqual(full_etl_kwargs["threshold"], 0.5)
+        self.assertIsNone(full_etl_kwargs["user_id"])
+        self.assertEqual(full_etl_kwargs["target"], "feedbacks")
+        self.assertTrue(callable(full_etl_kwargs["progress_callback"]))
 
     async def test_non_foodpanda_source_is_rejected_before_run_creation(self):
         with patch.object(scraping, "_create_run", new=AsyncMock()) as create:

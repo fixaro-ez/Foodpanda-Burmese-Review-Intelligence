@@ -4,7 +4,7 @@ import test from "node:test"
 import { DATE_RANGE_PRESETS, filtersFromSearchParams } from "./stores/filters.ts"
 
 test("date presets include the extended analysis windows", () => {
-  assert.deepEqual(DATE_RANGE_PRESETS, [30, 90, 120, 180])
+  assert.deepEqual(DATE_RANGE_PRESETS, [30, 90, 120, 180, 360])
 })
 
 test("URL filters clamp days and discard unknown aspects", () => {

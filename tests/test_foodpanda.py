@@ -114,14 +114,69 @@ class FoodpandaUnitTests(unittest.TestCase):
                 return ProcessedFeedbacks()
 
         cursor = MagicMock()
-        count = exporter.export_dim_entities(Database(), cursor)
+        with unittest.mock.patch.object(
+            exporter.psycopg2.extras, 'execute_values'
+        ) as execute_values:
+            count = exporter.export_dim_entities(Database(), cursor)
 
         self.assertEqual(count, 1)
-        sql = cursor.execute.call_args.args[0]
+        sql = execute_values.call_args.args[1]
         self.assertIn(
             'ON CONFLICT (platform, platform_entity_key)', sql
         )
         self.assertIn('WHERE platform_entity_key IS NOT NULL', sql)
+
+    def test_fact_export_resolves_all_entities_in_one_query(self):
+        docs = [
+            {
+                '_id': 'review-1',
+                'feedback_id': 'review-1',
+                'platform_entity_key': 'abcd',
+                'raw_text': 'Good',
+                'aspect_sentiments': [{
+                    'aspect': 'product_quality',
+                    'sentiment': 'Positive',
+                    'confidence': 0.9,
+                }],
+            },
+            {
+                '_id': 'review-2',
+                'feedback_id': 'review-2',
+                'platform_entity_key': 'abcd',
+                'raw_text': 'Fast',
+                'aspect_sentiments': [{
+                    'aspect': 'fulfillment_and_speed',
+                    'sentiment': 'Positive',
+                    'confidence': 0.8,
+                }],
+            },
+        ]
+
+        class ProcessedFeedbacks:
+            @staticmethod
+            def find(_query):
+                return docs
+
+        class Database(dict):
+            def __getitem__(self, _key):
+                return ProcessedFeedbacks()
+
+        cursor = MagicMock()
+        cursor.fetchall.return_value = [('abcd', 11)]
+        with unittest.mock.patch.object(
+            exporter.psycopg2.extras, 'execute_values'
+        ) as execute_values:
+            count = exporter.export_fact_reviews(Database(), cursor)
+
+        self.assertEqual(count, 2)
+        lookup_queries = [
+            call.args[0]
+            for call in cursor.execute.call_args_list
+            if 'SELECT platform_entity_key, entity_id' in call.args[0]
+        ]
+        self.assertEqual(len(lookup_queries), 1)
+        exported_rows = execute_values.call_args.args[2]
+        self.assertEqual([row[1] for row in exported_rows], [11, 11])
 
     def test_nested_api_discovery_rejects_message(self):
         payload = {'message':'not a review', 'data': {'items': [

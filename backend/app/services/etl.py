@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
-import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +28,8 @@ SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from nlp.model_sources import get_model_source_status
+
 DB_NAME = "feedback_analytics"
 CONTENTS = "contents"
 FEEDBACKS = "feedbacks"
@@ -36,6 +37,8 @@ CLEANED_FEEDBACKS = "cleaned_feedbacks"
 OUTPUT_FEEDBACKS = "absa_processed_feedbacks"
 STALE_AFTER_MINUTES = 60
 _tasks: set[asyncio.Task[None]] = set()
+_absa_runtime: Any | None = None
+_absa_runtime_lock = threading.Lock()
 
 
 def _get_mongo_client(timeout_ms: int = 3000) -> MongoClient:
@@ -112,19 +115,54 @@ def _clean_sync(reprocess: bool) -> dict[str, Any]:
 
 
 def _absa_sync(reprocess: bool, threshold: float) -> dict[str, Any]:
-    command = [
-        sys.executable, "-m", "nlp.run_absa_pipeline", "--pipeline", "feedbacks",
-        "--threshold", str(threshold),
-    ]
-    if reprocess:
-        command.append("--reprocess")
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(SRC_DIR)
-    completed = subprocess.run(
-        command, cwd=REPO_ROOT, env=env, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", check=True,
-    )
-    return {"pipeline": "feedbacks", "output": completed.stdout[-4000:]}
+    """Run ABSA in-process and retain the heavy models between scrape runs."""
+    from nlp import run_absa_pipeline as absa
+
+    global _absa_runtime
+    started = time.perf_counter()
+    with _absa_runtime_lock:
+        client, db = absa.get_db(settings.MONGO_URI)
+        try:
+            if reprocess:
+                db[absa.OUTPUT_FEEDBACKS].drop()
+
+            pending = absa.get_pending_feedback_ids(db, threshold)
+            if not pending:
+                return {
+                    "pipeline": "feedbacks",
+                    "model_cache": "not_needed",
+                    "pending": 0,
+                    "processed": 0,
+                    "written": 0,
+                    "seconds": round(time.perf_counter() - started, 2),
+                }
+
+            cache_state = "warm"
+            if _absa_runtime is None:
+                cache_state = "cold_loaded"
+                _absa_runtime = absa.load_absa_runtime()
+
+            runtime = _absa_runtime
+            stats = absa.run_feedbacks_pipeline(
+                db,
+                runtime.aspect_tokenizer,
+                runtime.aspect_model,
+                runtime.sentiment_tokenizer,
+                runtime.sentiment_model,
+                runtime.device,
+                runtime.dtype,
+                runtime.batch_size,
+                threshold,
+            )
+            return {
+                "pipeline": "feedbacks",
+                "model_cache": cache_state,
+                "pending": len(pending),
+                **stats,
+                "seconds": round(time.perf_counter() - started, 2),
+            }
+        finally:
+            client.close()
 
 
 def _export_sync() -> dict[str, Any]:
@@ -158,14 +196,23 @@ async def run_export_etl(user_id: str | None = None) -> str:
 async def run_full_etl(
     reprocess: bool = False, threshold: float = 0.5,
     user_id: str | None = None, target: str = "feedbacks",
+    progress_callback: Callable[[str, int], Awaitable[None]] | None = None,
 ) -> str:
     if target != "feedbacks":
         raise ValueError("The full pipeline only supports feedbacks.")
 
     async def work() -> dict[str, Any]:
+        if progress_callback:
+            await progress_callback("cleaning_reviews", 70)
         clean = await asyncio.to_thread(_clean_sync, reprocess)
+        if progress_callback:
+            await progress_callback("loading_models_and_absa", 78)
         absa = await asyncio.to_thread(_absa_sync, reprocess, threshold)
+        if progress_callback:
+            await progress_callback("exporting_to_postgres", 92)
         export = await asyncio.to_thread(_export_sync)
+        if progress_callback:
+            await progress_callback("finalizing", 98)
         return {"target": "feedbacks", "clean": clean, "absa": absa, "export": export}
 
     return await _launch("full_reviews", user_id, work)
@@ -238,19 +285,26 @@ async def get_health() -> ETLHealthResponse:
             detail="MongoDB could not be reached.", error=str(exc),
         ))
 
-    models_ready = all(
-        (REPO_ROOT / "models" / folder / "config.json").is_file()
-        for folder in ("stage1_xlm_roberta_base", "stage2_xlm_roberta_base")
-    )
+    model_status = get_model_source_status(REPO_ROOT / "models")
+    models_ready = model_status.ready
     backlog = (
         max(0, mongo_counts["raw_reviews"] - mongo_counts["absa_reviews"])
         if mongo_counts else None
     )
     nodes.append(PipelineNodeHealth(
         id="nlp", label="Five-aspect ABSA", status="healthy" if models_ready else "unavailable",
-        metrics={"models_ready": models_ready, "pending_reviews": backlog},
-        detail="Aspect detection and sentiment checkpoints are ready." if models_ready else "Local ABSA checkpoints are missing.",
-        error=None if models_ready else "Required model files are missing.",
+        metrics={
+            "models_ready": models_ready,
+            "model_source": model_status.mode,
+            "requires_download": model_status.requires_download,
+            "pending_reviews": backlog,
+        },
+        detail=(
+            "Aspect detection and sentiment checkpoints are ready."
+            if model_status.mode == "local"
+            else "ABSA checkpoints are configured to load from Hugging Face."
+        ) if models_ready else "No ABSA model source is configured.",
+        error=None if models_ready else "Required model sources are missing.",
     ))
 
     loads: list[PostgresLoadStatus] = []

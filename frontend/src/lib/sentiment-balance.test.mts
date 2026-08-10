@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { aggregateSentimentByWeek } from "./sentiment-balance.ts"
+import {
+  aggregateSentimentByMonth,
+  aggregateSentimentByWeek,
+} from "./sentiment-balance.ts"
 import type { SentimentTrendPoint } from "./types.ts"
 
 function point(
@@ -32,10 +35,10 @@ test("aggregates daily sentiment into Monday-based weekly balances", () => {
 
   assert.equal(result.length, 2)
   assert.deepEqual(result[0], {
-    weekStart: "2026-07-06",
-    weekEnd: "2026-07-12",
-    weekLabel: "Jul 6",
-    weekRange: "Jul 6–Jul 12",
+    periodStart: "2026-07-06",
+    periodEnd: "2026-07-12",
+    periodLabel: "Jul 6",
+    periodRange: "Jul 6–Jul 12",
     positiveCount: 3,
     neutralCount: 1,
     negativeCount: 5,
@@ -43,6 +46,31 @@ test("aggregates daily sentiment into Monday-based weekly balances", () => {
     aboveTotal: 4,
     totalReviews: 9,
   })
-  assert.equal(result[1].weekStart, "2026-07-13")
+  assert.equal(result[1].periodStart, "2026-07-13")
   assert.equal(result[1].totalReviews, 7)
+})
+
+test("aggregates daily sentiment into calendar months across years", () => {
+  const result = aggregateSentimentByMonth([
+    point("2025-12-31", 2, 1, 3),
+    point("2026-01-01", 4, 2, 1),
+    point("2026-01-30", 1, 0, 2),
+  ])
+
+  assert.equal(result.length, 2)
+  assert.deepEqual(result[0], {
+    periodStart: "2025-12-01",
+    periodEnd: "2025-12-31",
+    periodLabel: "Dec ’25",
+    periodRange: "December 2025",
+    positiveCount: 2,
+    neutralCount: 1,
+    negativeCount: 3,
+    negativeValue: -3,
+    aboveTotal: 3,
+    totalReviews: 6,
+  })
+  assert.equal(result[1].periodLabel, "Jan ’26")
+  assert.equal(result[1].periodEnd, "2026-01-31")
+  assert.equal(result[1].totalReviews, 10)
 })

@@ -32,6 +32,8 @@ SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from nlp.model_sources import get_model_source_status
+
 MONGO_URI = settings.MONGO_URI
 DB_NAME = "feedback_analytics"
 logger = logging.getLogger(__name__)
@@ -188,15 +190,8 @@ async def get_scrape_readiness(source: str = "foodpanda") -> ScrapeReadiness:
 
     if source != "foodpanda":
         raise ValueError("Only Foodpanda scraping is supported.")
-    required_model_dirs = ["stage1_xlm_roberta_base", "stage2_xlm_roberta_base"]
-    required_model_files = ("config.json", "model.safetensors", "tokenizer.json")
-    models_ready = all(
-        all(
-            (REPO_ROOT / "models" / folder / filename).is_file()
-            for filename in required_model_files
-        )
-        for folder in required_model_dirs
-    )
+    model_status = get_model_source_status(REPO_ROOT / "models")
+    models_ready = model_status.ready
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
@@ -207,11 +202,16 @@ async def get_scrape_readiness(source: str = "foodpanda") -> ScrapeReadiness:
     pipeline_ready = models_ready and postgres_ready
     if not models_ready:
         pipeline_message = (
-            "Required local ABSA model files are missing from the models folder."
+            "No usable local ABSA checkpoints or Hugging Face fallbacks are configured."
         )
     elif not postgres_ready:
         pipeline_message = (
             "PostgreSQL is unavailable. Check the backend PG_* configuration."
+        )
+    elif model_status.requires_download:
+        pipeline_message = (
+            "ABSA models will download from Hugging Face on the first pipeline "
+            "run; Internet access is required."
         )
     else:
         pipeline_message = "Cleaning, ABSA, and PostgreSQL export are ready."
@@ -564,16 +564,28 @@ async def start_scrape(
                     await _update_run_progress(
                         run_id,
                         status="running",
-                        phase="nlp_and_postgres",
-                        progress_percent=75,
+                        phase="cleaning_reviews",
+                        progress_percent=70,
                     )
                 from .etl import run_full_etl
+
+                async def report_pipeline_progress(
+                    pipeline_phase: str, progress_percent: int
+                ) -> None:
+                    if managed:
+                        await _update_run_progress(
+                            run_id,
+                            status="running",
+                            phase=pipeline_phase,
+                            progress_percent=progress_percent,
+                        )
 
                 etl_run_id = await run_full_etl(
                     reprocess=False,
                     threshold=0.5,
                     user_id=user_id,
                     target="feedbacks",
+                    progress_callback=report_pipeline_progress,
                 )
                 stats["etl_run_id"] = etl_run_id
                 await _wait_for_etl_run(
