@@ -127,14 +127,28 @@ def _json_dict(value: Any) -> dict[str, Any]:
 # MongoDB helper (sync, used inside asyncio.to_thread)
 # ---------------------------------------------------------------------------
 
-def _get_mongo_client(timeout_ms: int = 2000) -> MongoClient:
-    client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=timeout_ms)
-    try:
-        client.admin.command("ping")
-    except BaseException:
-        client.close()
-        raise
-    return client
+def _get_mongo_client(timeout_ms: int = 5000, attempts: int = 3) -> MongoClient:
+    """Connect to MongoDB with bounded retries for transient Atlas elections."""
+    last_error: PyMongoError | None = None
+    for attempt in range(attempts):
+        client = MongoClient(
+            MONGO_URI,
+            serverSelectionTimeoutMS=5000,
+            connectTimeoutMS=timeout_ms,
+            socketTimeoutMS=30000,
+            retryReads=True,
+            retryWrites=True,
+        )
+        try:
+            client.admin.command("ping")
+            return client
+        except PyMongoError as exc:
+            last_error = exc
+            client.close()
+            if attempt + 1 < attempts:
+                time.sleep(0.5 * (2 ** attempt))
+    assert last_error is not None
+    raise last_error
 
 
 def _format_scrape_error(exc: BaseException) -> str:
@@ -146,8 +160,9 @@ def _format_scrape_error(exc: BaseException) -> str:
         )
     if isinstance(exc, PyMongoError):
         return (
-            "MongoDB is unavailable. Start it with 'docker-compose up -d', "
-            "then retry the scrape."
+            "MongoDB became unreachable after automatic retries. If MONGO_URI "
+            "uses Atlas, check DNS, Internet/VPN access, and the Atlas network "
+            "allowlist; for local MongoDB, run 'docker-compose up -d'."
         )
     message = str(exc).strip()
     return message or f"{type(exc).__name__} (no error message was provided)"
@@ -182,7 +197,7 @@ def _normalize_stored_error(
 async def get_scrape_readiness(source: str = "foodpanda") -> ScrapeReadiness:
     """Check local prerequisites without creating a failed run record."""
     try:
-        client = await asyncio.to_thread(_get_mongo_client)
+        client = await asyncio.to_thread(_get_mongo_client, 2000, 1)
         client.close()
         mongodb_ready = True
     except PyMongoError:
@@ -365,6 +380,9 @@ async def _finish_run(
             if management_row and management_row["cancellation_requested"]:
                 status = "cancelled"
                 error = error or "Cancelled by an analyst."
+            terminal_phase = status
+            if status == "failed":
+                terminal_phase = (stats or {}).get("phase", status)
             await conn.execute(
                 "UPDATE etl_runs SET status = $2::text, completed_at = NOW(), "
                 "  duration_seconds = EXTRACT(EPOCH FROM NOW() - started_at), "
@@ -384,7 +402,7 @@ async def _finish_run(
                 "COALESCE($4::jsonb, '{}'::jsonb) WHERE run_id::text = $1",
                 run_id,
                 status,
-                "cancelled" if status == "cancelled" else status,
+                terminal_phase,
                 json.dumps(stats) if stats else None,
             )
 async def _wait_for_etl_run(
@@ -533,7 +551,7 @@ async def start_scrape(
     async def _execute() -> None:
         start = time.time()
         stats: dict[str, Any] = dict(meta)
-        phase = "scrape"
+        phase = "scraping"
         try:
             if managed:
                 await _update_run_progress(
@@ -546,6 +564,7 @@ async def start_scrape(
                 _run_foodpanda_sync, url, entity_name, max_reviews, headless
             )
             stats.update(scrape_stats)
+            phase = "persisted_to_mongodb"
             if run_id in _cancel_requests:
                 raise ScrapeCancelled("Cancellation requested")
             if managed:
@@ -559,7 +578,7 @@ async def start_scrape(
 
             # Auto-trigger full ETL pipeline (Clean → ABSA → Export)
             if run_full_pipeline:
-                phase = "etl"
+                phase = "cleaning_reviews"
                 if managed:
                     await _update_run_progress(
                         run_id,
@@ -572,6 +591,8 @@ async def start_scrape(
                 async def report_pipeline_progress(
                     pipeline_phase: str, progress_percent: int
                 ) -> None:
+                    nonlocal phase
+                    phase = pipeline_phase
                     if managed:
                         await _update_run_progress(
                             run_id,

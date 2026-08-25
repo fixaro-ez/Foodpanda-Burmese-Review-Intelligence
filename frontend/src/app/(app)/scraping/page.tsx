@@ -40,6 +40,7 @@ import {
 import { useToast } from "@/components/ui/toast"
 import { useApi } from "@/hooks/use-api"
 import { api } from "@/lib/api"
+import { scrapePipelineLabel } from "@/lib/scrape-helpers"
 import type {
   ScrapeReadiness,
   ScrapeRunHistory,
@@ -92,13 +93,6 @@ function formatStartedAt(value: string): string {
     hourCycle: "h23",
     timeZone: "Asia/Yangon",
   }).format(parsed)
-}
-
-function pipelineLabel(run: ScrapeRunHistory): string {
-  if (run.stats?.etl_status === "completed") return "Published"
-  if (run.stats?.etl_status === "not_requested") return "Collection only"
-  if (run.status === "failed" && run.stats?.phase === "etl") return "Publish failed"
-  return "—"
 }
 
 export default function ScrapingPage() {
@@ -356,7 +350,7 @@ export default function ScrapingPage() {
                   </TableHeader>
                   <TableBody>
                     {visibleHistory.map((run) => {
-                      const pipeline = pipelineLabel(run)
+                      const pipeline = scrapePipelineLabel(run)
                       return (
                         <TableRow key={run.run_id} title={run.error ?? undefined}>
                           <TableCell className="max-w-72 font-medium">
@@ -375,7 +369,7 @@ export default function ScrapingPage() {
                             <span className={
                               pipeline === "Published"
                                 ? "text-sentiment-positive-foreground"
-                                : pipeline === "Publish failed"
+                                : pipeline.endsWith("failed")
                                   ? "text-destructive"
                                   : "text-muted-foreground"
                             }>

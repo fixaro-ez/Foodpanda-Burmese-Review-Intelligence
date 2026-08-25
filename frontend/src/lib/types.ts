@@ -13,6 +13,17 @@ export interface EntityListResponse {
   total: number
 }
 
+export interface DeleteEntityResponse {
+  entity_id: number
+  entity_name: string
+  platform_entity_key: string
+  deleted_fact_rows: number
+  deleted_source_documents: number
+  deleted_documents_by_collection: Record<string, number>
+  brand_mapping_removed: boolean
+  history_preserved: boolean
+}
+
 export interface SentimentOverview {
   total_reviews: number
   positive_count: number
@@ -137,6 +148,7 @@ export interface AssociationRuleSample {
 export interface MiningFilterSummary {
   entity_ids: number[]
   days: number | null
+  sentiment_label?: "Positive" | "Negative" | "Neutral" | null
 }
 
 export interface AssociationRuleMeta {
@@ -483,6 +495,8 @@ export interface DriverItem {
 }
 
 export interface FlaggedReview {
+  feedback_id: string
+  entity_id: number
   review_text: string | null
   sentiment_label: string | null
   confidence_score: number | null

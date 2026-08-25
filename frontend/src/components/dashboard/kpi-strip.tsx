@@ -31,22 +31,16 @@ export function scrollToPanel(id: string) {
     ?.scrollIntoView({ behavior: "smooth", block: "start" })
 }
 
-/**
- * KPI strip (v3 spec §1.1): Review Volume (sparkline + trend), Sentiment
- * Health (0–100), and Hangry Index (speed/quality negativity). Cards
- * deep-link into the filtered detail panels. Horizontal scroll on narrow
- * viewports per the spec.
- */
+/** Review Volume and Sentiment Health cards with links to detail panels. */
 export function KpiStrip() {
   const entityId = useFilterStore((s) => s.entityId)
   const days = useFilterStore((s) => s.days)
-  const setAspect = useFilterStore((s) => s.setAspect)
 
   const { data: kpis, loading } = useKpis(entityId, days)
   const sentimentHealth = sentimentHealthPresentation(kpis?.sentiment_health)
   return (
     <div
-      className="flex gap-4 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible lg:pb-0"
+      className="grid gap-4 md:grid-cols-2"
       aria-label="Key performance indicators"
     >
       <KpiCard
@@ -72,21 +66,6 @@ export function KpiStrip() {
         caption={sentimentHealth.caption}
         onClick={() => scrollToPanel("panel-aspects")}
         clickLabel="Sentiment Health: jump to aspect breakdown"
-      />
-      <KpiCard
-        label="Hangry Index"
-        value={kpis?.hangry_index != null ? kpis.hangry_index.toFixed(2) : "—"}
-        loading={loading}
-        delta={kpis?.hangry_delta}
-        formatDelta={(d) => `${d >= 0 ? "+" : ""}${d.toFixed(2)}`}
-        invertDelta
-        caption="speed & quality negativity"
-        valueClassName="text-accent-hangry"
-        onClick={() => {
-          setAspect("fulfillment_and_speed")
-          scrollToPanel("panel-aspects")
-        }}
-        clickLabel="Hangry Index: filter by Fulfillment & Speed aspect"
       />
     </div>
   )

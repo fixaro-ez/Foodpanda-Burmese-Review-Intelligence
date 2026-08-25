@@ -88,12 +88,16 @@ migrations/20260802_remove_social_post_classifications.sql
 migrations/20260804_five_aspect_model_cutover.sql
 migrations/20260809_prepare_foodpanda_branch_identity.sql
 migrations/20260809_retire_facebook_and_finalize_review_schema.sql
+migrations/20260824_brand_write_compatibility.sql
 views.sql
 ```
 
 The two 20260809 migrations are the forward-only upgrade path. Run
 `scripts/reconcile_foodpanda_branches.py` between them. `init_db.sql` represents
 the final Foodpanda-only state and is not applied over an existing database.
+The 20260824 compatibility migration is safe to apply while an installation is
+paused before the final cutover; it preserves existing data and becomes a no-op
+after the final schema is in place.
 
 ## Cutover safety
 

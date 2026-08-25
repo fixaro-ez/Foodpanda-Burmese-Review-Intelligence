@@ -48,6 +48,23 @@ async def get_association_rules(
     )
 
 
+@router.get("/complaint-bundles", response_model=AssociationRuleResponse)
+async def get_complaint_bundles(
+    entity_ids: str | None = None,
+    days: int | None = Query(default=None, ge=1, le=365),
+    min_support: float = Query(default=0.02, ge=0, le=1),
+    min_confidence: float = Query(default=0.1, ge=0, le=1),
+    user: AuthUser = Depends(get_current_user),
+):
+    return await get_association_rule_analysis(
+        entity_ids=_parse_entity_ids(entity_ids),
+        days=days,
+        min_support=min_support,
+        min_confidence=min_confidence,
+        sentiment_label="Negative",
+    )
+
+
 @router.get("/clusters", response_model=EntityClusterResponse)
 async def get_clusters(
     entity_ids: str | None = None,

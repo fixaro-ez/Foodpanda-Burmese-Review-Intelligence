@@ -1,27 +1,48 @@
 ﻿"use client"
 
-import { useParams, useSearchParams } from "next/navigation"
+import { useState } from "react"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
+import { ArrowLeft, Trash2 } from "lucide-react"
+import { DeleteEntityDialog } from "@/components/entities/delete-entity-dialog"
 import { EntityReviewBrowser } from "@/components/entities/entity-review-browser"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { DataError } from "@/components/data-error"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useToast } from "@/components/ui/toast"
 import { useEntityDetail } from "@/hooks/use-analytics"
-import { ASPECT_LABELS } from "@/lib/types"
+import { ASPECT_LABELS, type DeleteEntityResponse } from "@/lib/types"
 import { myanmarLangProps } from "@/lib/myanmar"
 import { useFilterStore } from "@/lib/stores/filters"
 
 export default function EntityDetailPage() {
   const params = useParams()
+  const router = useRouter()
   const searchParams = useSearchParams()
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
   const entityId = Number(params.id)
   const aspect = useFilterStore((state) => state.aspect)
   const days = useFilterStore((state) => state.days)
   const focusFeedbackId = searchParams.get("review")
   const { data, loading, error, refetch } = useEntityDetail(entityId)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+
+  async function handleDeleted(response: DeleteEntityResponse) {
+    if (useFilterStore.getState().entityId === entityId) {
+      useFilterStore.getState().setEntity(null)
+    }
+    await queryClient.invalidateQueries({ queryKey: ["api"] })
+    toast({
+      title: "Branch deleted",
+      description: `${response.deleted_fact_rows.toLocaleString()} analytics observations and ${response.deleted_source_documents.toLocaleString()} pipeline documents removed.`,
+      variant: "success",
+    })
+    router.push("/entities")
+  }
 
   if (isNaN(entityId)) {
     return (
@@ -63,7 +84,7 @@ export default function EntityDetailPage() {
 
   return (
     <div className="space-y-6 pb-24">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <Button asChild variant="ghost" size="icon">
           <Link href="/entities">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -87,6 +108,16 @@ export default function EntityDetailPage() {
           </div>
           <p className="text-muted-foreground text-sm mt-1">Branch review evidence</p>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+          disabled={!data || loading}
+          onClick={() => setDeleteDialogOpen(true)}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          Delete branch
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -179,6 +210,17 @@ export default function EntityDetailPage() {
         days={days}
         aspect={aspect}
         focusFeedbackId={focusFeedbackId}
+      />
+
+      <DeleteEntityDialog
+        entity={
+          data
+            ? { entity_id: entityId, entity_name: data.entity_name }
+            : null
+        }
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        onDeleted={handleDeleted}
       />
     </div>
   )

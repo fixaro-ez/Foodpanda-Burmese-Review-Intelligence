@@ -4,6 +4,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from pymongo.errors import PyMongoError
+
 from app.services import etl
 from nlp import run_absa_pipeline as absa
 
@@ -11,6 +13,24 @@ from nlp import run_absa_pipeline as absa
 class EtlPerformanceTests(unittest.IsolatedAsyncioTestCase):
     def tearDown(self):
         etl._absa_runtime = None
+        etl._mongo_client = None
+
+    def test_mongo_connection_retries_after_transient_topology_failure(self):
+        failed_client = MagicMock()
+        failed_client.admin.command.side_effect = PyMongoError("no primary")
+        healthy_client = MagicMock()
+        etl._mongo_client = None
+
+        with (
+            patch.object(etl, "MongoClient", side_effect=[failed_client, healthy_client]) as factory,
+            patch.object(etl.time, "sleep") as sleep,
+        ):
+            result = etl._get_mongo_client()
+
+        self.assertIs(result, healthy_client)
+        self.assertEqual(factory.call_count, 2)
+        failed_client.close.assert_called_once_with()
+        sleep.assert_called_once_with(0.5)
 
     def test_absa_models_are_loaded_once_and_reused(self):
         runtime = SimpleNamespace(
@@ -24,9 +44,10 @@ class EtlPerformanceTests(unittest.IsolatedAsyncioTestCase):
         )
         client = MagicMock()
         database = MagicMock()
+        client.__getitem__.return_value = database
         etl._absa_runtime = None
         with (
-            patch.object(absa, "get_db", return_value=(client, database)),
+            patch.object(etl, "_get_mongo_client", return_value=client),
             patch.object(absa, "get_pending_feedback_ids", return_value={"one"}),
             patch.object(absa, "load_absa_runtime", return_value=runtime) as load,
             patch.object(
@@ -46,14 +67,15 @@ class EtlPerformanceTests(unittest.IsolatedAsyncioTestCase):
         load.assert_called_once_with()
         self.assertEqual(first["model_cache"], "cold_loaded")
         self.assertEqual(second["model_cache"], "warm")
-        self.assertEqual(client.close.call_count, 2)
+        client.close.assert_not_called()
 
     def test_no_pending_reviews_skip_model_loading(self):
         client = MagicMock()
         database = MagicMock()
+        client.__getitem__.return_value = database
         etl._absa_runtime = None
         with (
-            patch.object(absa, "get_db", return_value=(client, database)),
+            patch.object(etl, "_get_mongo_client", return_value=client),
             patch.object(absa, "get_pending_feedback_ids", return_value=set()),
             patch.object(absa, "load_absa_runtime") as load,
         ):

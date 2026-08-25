@@ -366,6 +366,8 @@ class DriversAndFlaggedTests(unittest.IsolatedAsyncioTestCase):
             [
                 [
                     {
+                        "feedback_id": "review-42",
+                        "entity_id": 1,
                         "review_text": "delivery was late",
                         "sentiment_label": "Negative",
                         "confidence_score": 0.9,
@@ -384,7 +386,11 @@ class DriversAndFlaggedTests(unittest.IsolatedAsyncioTestCase):
         _, query, args = connection.calls[0]
         self.assertIn("r.sentiment_label = 'Negative'", query)
         self.assertIn("r.aspect_category = $3", query)
+        self.assertIn("r.feedback_id", query)
+        self.assertIn("r.entity_id", query)
         self.assertEqual(args, (1, 30, "fulfillment_and_speed", 5))
+        self.assertEqual(reviews[0].feedback_id, "review-42")
+        self.assertEqual(reviews[0].entity_id, 1)
         self.assertEqual(reviews[0].entity_name, "OMUK")
         self.assertEqual(reviews[0].sentiment_label, "Negative")
 

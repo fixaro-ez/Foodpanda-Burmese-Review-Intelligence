@@ -20,6 +20,7 @@ def _fact_filters(
     entity_ids: list[int] | None,
     days: int | None,
     alias: str = "r.",
+    sentiment_label: str | None = None,
 ) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -32,6 +33,9 @@ def _fact_filters(
             f"{alias}feedback_timestamp >= "
             f"CURRENT_DATE - (${len(params)} * INTERVAL '1 day')"
         )
+    if sentiment_label is not None:
+        params.append(sentiment_label)
+        clauses.append(f"{alias}sentiment_label = ${len(params)}")
     return (" AND " + " AND ".join(clauses)) if clauses else "", params
 
 
@@ -49,8 +53,11 @@ async def get_association_rule_analysis(
     days: int | None = None,
     min_support: float = 0.05,
     min_confidence: float = 0.2,
+    sentiment_label: str | None = None,
 ) -> dict[str, Any]:
-    where, params = _fact_filters(entity_ids, days)
+    where, params = _fact_filters(
+        entity_ids, days, sentiment_label=sentiment_label
+    )
     pool = await get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
@@ -131,6 +138,11 @@ async def get_association_rule_analysis(
             rule["consequent"][0],
         )
     )
+    sentiment_scope = (
+        f"Only {sentiment_label.lower()} aspect observations are included. "
+        if sentiment_label
+        else "All sentiment labels are included. "
+    )
     return {
         "rules": rules[:50],
         "meta": {
@@ -140,11 +152,16 @@ async def get_association_rule_analysis(
             "sufficient_data": total >= MIN_RULE_TRANSACTIONS,
             "min_support": min_support,
             "min_confidence": min_confidence,
-            "filters": {"entity_ids": entity_ids or [], "days": days},
+            "filters": {
+                "entity_ids": entity_ids or [],
+                "days": days,
+                "sentiment_label": sentiment_label,
+            },
             "assumption": (
-                "Support uses all filtered feedback transactions as its denominator. "
-                "The 10-transaction threshold is a display warning only; matching "
-                "rules are not suppressed."
+                "Support uses filtered feedback transactions as its denominator. "
+                + sentiment_scope
+                + "The 10-transaction threshold is a display warning only; "
+                "matching rules are not suppressed."
             ),
         },
     }
@@ -156,12 +173,14 @@ async def get_association_rule_results(
     days: int | None = None,
     min_support: float = 0.05,
     min_confidence: float = 0.2,
+    sentiment_label: str | None = None,
 ) -> list[dict[str, Any]]:
     analysis = await get_association_rule_analysis(
         entity_ids=entity_ids,
         days=days,
         min_support=min_support,
         min_confidence=min_confidence,
+        sentiment_label=sentiment_label,
     )
     return analysis["rules"]
 

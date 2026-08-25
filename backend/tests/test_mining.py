@@ -122,6 +122,33 @@ class MiningFilterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["meta"]["min_support"], 0.6)
         self.assertEqual(result["meta"]["min_confidence"], 0.6)
 
+    async def test_complaint_bundle_filter_uses_negative_observations(self):
+        connection = _Connection(
+            [
+                {
+                    "feedback_id": "review-1",
+                    "entity_id": 7,
+                    "entity_name": "Example",
+                    "raw_text": "Late and cold",
+                    "feedback_timestamp": None,
+                    "aspects": ["fulfillment_and_speed", "product_quality"],
+                }
+            ]
+        )
+        with patch.object(mining, "get_pool", return_value=_Pool(connection)):
+            result = await mining.get_association_rule_analysis(
+                entity_ids=[7],
+                days=30,
+                sentiment_label="Negative",
+            )
+
+        self.assertIn("r.sentiment_label = $3", connection.query)
+        self.assertEqual(connection.args, ([7], 30, "Negative"))
+        self.assertEqual(result["meta"]["filters"]["sentiment_label"], "Negative")
+        self.assertIn("Only negative aspect observations", result["meta"]["assumption"])
+        validated = AssociationRuleResponse.model_validate(result)
+        self.assertEqual(validated.meta.filters.sentiment_label, "Negative")
+
     async def test_cluster_filters_and_insufficient_data(self):
         connection = _Connection(
             [

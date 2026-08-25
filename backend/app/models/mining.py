@@ -17,6 +17,7 @@ ClusterAlgorithm = Literal["kmeans", "hierarchical"]
 class MiningFilterSummary(BaseModel):
     entity_ids: list[int]
     days: int | None = None
+    sentiment_label: Literal["Positive", "Negative", "Neutral"] | None = None
 
 
 class AssociationRuleSample(BaseModel):

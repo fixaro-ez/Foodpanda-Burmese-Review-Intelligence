@@ -3,7 +3,6 @@
 import { useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { AspectBreakdownPanel } from "@/components/dashboard/aspect-breakdown-panel"
-import { AspectRadarPanel } from "@/components/dashboard/aspect-radar-panel"
 import { KpiStrip } from "@/components/dashboard/kpi-strip"
 import { PinnedChatInsights } from "@/components/dashboard/pinned-chat-insights"
 import { BranchPerformancePanel } from "@/components/dashboard/branch-performance-panel"
@@ -62,39 +61,25 @@ export default function DashboardPage() {
       <KpiStrip />
       <PinnedChatInsights />
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(320px,1fr)]">
-        <Card id="panel-trends" className="min-w-0 scroll-mt-36">
-          <CardHeader>
-            <CardTitle>Sentiment balance</CardTitle>
-            <CardDescription>
-              Switch between weekly and monthly review patterns
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="min-w-0">
-            {trends.error ? (
-              <DataError message={trends.error} onRetry={trends.refetch} />
-            ) : (
-              <SentimentTrendChart
-                data={trends.data?.trends ?? []}
-                days={days}
-                loading={trends.loading}
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle>Aspect health radar</CardTitle>
-            <CardDescription>
-              Five ABSA dimensions with optional branch comparison
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="min-w-0">
-            <AspectRadarPanel />
-          </CardContent>
-        </Card>
-      </div>
+      <Card id="panel-trends" className="min-w-0 scroll-mt-36">
+        <CardHeader>
+          <CardTitle>Sentiment balance</CardTitle>
+          <CardDescription>
+            Switch between weekly and monthly review patterns
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="min-w-0">
+          {trends.error ? (
+            <DataError message={trends.error} onRetry={trends.refetch} />
+          ) : (
+            <SentimentTrendChart
+              data={trends.data?.trends ?? []}
+              days={days}
+              loading={trends.loading}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.85fr)_minmax(320px,1fr)]">
         <Card id="panel-aspects" className="min-w-0 scroll-mt-36">

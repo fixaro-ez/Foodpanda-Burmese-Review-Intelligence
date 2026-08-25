@@ -18,6 +18,7 @@ import {
   Loader2,
   Pin,
   Plus,
+  RefreshCw,
   Send,
   Sparkles,
   Table2,
@@ -141,9 +142,15 @@ function exportCsv(response: ChatResponse) {
 }
 
 function pinInsight(response: ChatResponse): PinnedChatInsight {
-  const existing = JSON.parse(
-    localStorage.getItem(PINNED_INSIGHTS_KEY) ?? "[]"
-  ) as PinnedChatInsight[]
+  let existing: PinnedChatInsight[] = []
+  try {
+    const parsed: unknown = JSON.parse(
+      localStorage.getItem(PINNED_INSIGHTS_KEY) ?? "[]"
+    )
+    if (Array.isArray(parsed)) existing = parsed as PinnedChatInsight[]
+  } catch {
+    // A corrupt legacy value should not prevent the user from pinning again.
+  }
   const insight: PinnedChatInsight = {
     id: response.message_id ?? turnId(),
     question: response.question,
@@ -159,6 +166,24 @@ function pinInsight(response: ChatResponse): PinnedChatInsight {
   localStorage.setItem(PINNED_INSIGHTS_KEY, JSON.stringify(next))
   window.dispatchEvent(new CustomEvent("pinned-chat-insights-changed"))
   return insight
+}
+
+function errorRecoveryMessage(error: string): string {
+  const normalized = error.toLowerCase()
+  if (normalized.includes("timed out") || normalized.includes("rate-limit")) {
+    return "Try again now, or make the question narrower if it times out again."
+  }
+  if (
+    normalized.includes("failed to fetch") ||
+    normalized.includes("network") ||
+    normalized.includes("api connection")
+  ) {
+    return "Make sure the backend is running and your connection is available, then retry."
+  }
+  if (normalized.includes("filter") || normalized.includes("scope")) {
+    return "Include the exact brand or branch name, then retry the question."
+  }
+  return "Retry the question. Your submitted text and conversation context are preserved."
 }
 
 function ResultChart({ response }: { response: ChatResponse }) {
@@ -280,8 +305,10 @@ function ResultTable({ response }: { response: ChatResponse }) {
 
 function AssistantResponse({
   turn,
+  onRetry,
 }: {
   turn: ConversationTurn
+  onRetry: () => void
 }) {
   const [view, setView] = useState<"chart" | "table">("chart")
   const router = useRouter()
@@ -312,9 +339,15 @@ function AssistantResponse({
             The analysis could not finish
           </p>
           <p className="mt-1 text-sm text-destructive/90">{turn.error}</p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Check the API connection, then send the question again.
-          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              {errorRecoveryMessage(turn.error)}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Try again
+            </Button>
+          </div>
         </div>
       ) : (
         <>
@@ -332,8 +365,8 @@ function AssistantResponse({
 
           {response?.clarification_question ? (
             <p className="rounded-lg border border-primary/25 bg-primary/8 p-3 text-sm">
-              Reply with an entity, date range, or sentiment so I can run the right
-              query.
+              Reply with the requested brand or branch name. I&apos;ll keep this
+              question as context.
             </p>
           ) : response ? (
             <>
@@ -401,12 +434,20 @@ function AssistantResponse({
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      pinInsight(response)
-                      toast({
-                        title: "Pinned to Dashboard",
-                        description: "The answer is available in Pinned AI insights.",
-                        variant: "success",
-                      })
+                      try {
+                        pinInsight(response)
+                        toast({
+                          title: "Pinned to Dashboard",
+                          description: "The answer is available in Pinned AI insights.",
+                          variant: "success",
+                        })
+                      } catch {
+                        toast({
+                          title: "Insight was not pinned",
+                          description: "Browser storage is unavailable or full.",
+                          variant: "destructive",
+                        })
+                      }
                     }}
                   >
                     <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -507,6 +548,49 @@ export function ChatWorkspace() {
       },
     ])
 
+    function applyStreamEvent(event: ChatStreamEvent) {
+      if (event.type === "meta") {
+        setConversationId(event.conversation_id)
+      } else if (event.type === "status") {
+        updateTurn(id, { status: event.message })
+      } else if (event.type === "explanation_delta") {
+        setTurns((current) =>
+          current.map((turn) =>
+            turn.id === id
+              ? {
+                  ...turn,
+                  explanation: turn.explanation + event.delta,
+                  status: null,
+                }
+              : turn
+          )
+        )
+      } else if (event.type === "clarification") {
+        updateTurn(id, { explanation: event.question, status: null })
+      } else if (event.type === "response") {
+        updateTurn(id, {
+          response: event.response,
+          explanation:
+            event.response.explanation ??
+            event.response.clarification_question ??
+            "",
+          status: null,
+          error: event.response.error,
+        })
+      } else if (event.type === "error") {
+        updateTurn(id, { error: event.error, status: null })
+      }
+    }
+
+    function consumeStreamLine(line: string) {
+      if (!line.trim()) return
+      try {
+        applyStreamEvent(JSON.parse(line) as ChatStreamEvent)
+      } catch {
+        throw new Error("The server sent an unreadable response. Please retry.")
+      }
+    }
+
     try {
       const response = await api.stream("/api/chat/stream", {
         question: trimmed,
@@ -524,51 +608,11 @@ export function ChatWorkspace() {
         const lines = buffer.split("\n")
         buffer = lines.pop() ?? ""
         for (const line of lines) {
-          if (!line.trim()) continue
-          let event: ChatStreamEvent
-          try {
-            event = JSON.parse(line) as ChatStreamEvent
-          } catch {
-            throw new Error("The server sent an unreadable response")
-          }
-          if (event.type === "meta") {
-            setConversationId(event.conversation_id)
-          } else if (event.type === "status") {
-            updateTurn(id, { status: event.message })
-          } else if (event.type === "explanation_delta") {
-            setTurns((current) =>
-              current.map((turn) =>
-                turn.id === id
-                  ? {
-                      ...turn,
-                      explanation: turn.explanation + event.delta,
-                      status: null,
-                    }
-                  : turn
-              )
-            )
-          } else if (event.type === "clarification") {
-            updateTurn(id, { explanation: event.question, status: null })
-          } else if (event.type === "response") {
-            updateTurn(id, {
-              response: event.response,
-              explanation:
-                event.response.explanation ??
-                event.response.clarification_question ??
-                "",
-              status: null,
-              error: event.response.error,
-            })
-          } else if (event.type === "error") {
-            updateTurn(id, { error: event.error, status: null })
-          }
+          consumeStreamLine(line)
         }
         if (done) break
       }
-      if (buffer.trim()) {
-        const event = JSON.parse(buffer) as ChatStreamEvent
-        if (event.type === "error") updateTurn(id, { error: event.error })
-      }
+      consumeStreamLine(buffer)
     } catch (error) {
       updateTurn(id, {
         status: null,
@@ -738,7 +782,10 @@ export function ChatWorkspace() {
                 <div className="ml-auto max-w-[86%] rounded-xl bg-primary px-3.5 py-2.5 text-sm text-primary-foreground sm:max-w-[75%]">
                   <p {...myanmarLangProps(turn.question)}>{turn.question}</p>
                 </div>
-                <AssistantResponse turn={turn} />
+                <AssistantResponse
+                  turn={turn}
+                  onRetry={() => void submitQuestion(turn.question)}
+                />
               </div>
             ))
           )}

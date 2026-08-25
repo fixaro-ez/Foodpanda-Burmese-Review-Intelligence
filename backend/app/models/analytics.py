@@ -95,6 +95,8 @@ class DriverListResponse(BaseModel):
 
 
 class FlaggedReview(BaseModel):
+    feedback_id: str
+    entity_id: int
     review_text: str | None = None
     sentiment_label: str | None = None
     confidence_score: float | None = None

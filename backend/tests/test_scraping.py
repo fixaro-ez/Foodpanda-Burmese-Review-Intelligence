@@ -130,6 +130,42 @@ class ScrapeWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(full_etl_kwargs["target"], "feedbacks")
         self.assertTrue(callable(full_etl_kwargs["progress_callback"]))
 
+    async def test_failed_pipeline_preserves_the_exact_stage(self):
+        ready = ScrapeReadiness(
+            ready=True, mongodb_ready=True, pipeline_ready=True,
+            models_ready=True, postgres_ready=True, message="Ready",
+        )
+
+        async def launch_with_progress(**kwargs):
+            await kwargs["progress_callback"]("loading_models_and_absa", 78)
+            return "etl-1"
+
+        finish = AsyncMock()
+        with (
+            patch.object(scraping, "get_scrape_readiness", new=AsyncMock(return_value=ready)),
+            patch.object(scraping, "_create_run", new=AsyncMock(return_value="run-1")),
+            patch.object(scraping, "_run_foodpanda_sync", return_value={"reviews_scraped": 7}),
+            patch.object(scraping, "_finish_run", new=finish),
+            patch("app.services.etl.run_full_etl", new=AsyncMock(side_effect=launch_with_progress)),
+            patch.object(
+                scraping,
+                "_wait_for_etl_run",
+                new=AsyncMock(side_effect=RuntimeError("Atlas unavailable")),
+            ),
+        ):
+            await scraping.start_scrape(
+                "foodpanda", "https://www.foodpanda.com.mm/restaurant/abcd/example",
+                "Example", 7, True,
+            )
+            await asyncio.gather(*list(scraping._active_scrape_tasks))
+
+        failed_call = finish.await_args_list[-1]
+        self.assertEqual(failed_call.args[1], "failed")
+        self.assertEqual(
+            failed_call.kwargs["stats"]["phase"],
+            "loading_models_and_absa",
+        )
+
     async def test_non_foodpanda_source_is_rejected_before_run_creation(self):
         with patch.object(scraping, "_create_run", new=AsyncMock()) as create:
             with self.assertRaisesRegex(ValueError, "Only Foodpanda"):

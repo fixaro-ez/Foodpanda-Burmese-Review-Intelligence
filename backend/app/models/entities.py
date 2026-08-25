@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Entity(BaseModel):
@@ -23,3 +23,18 @@ class CreateEntity(BaseModel):
 class EntityListResponse(BaseModel):
     entities: list[Entity]
     total: int
+
+
+class DeleteEntityRequest(BaseModel):
+    confirmation: str = Field(min_length=1, max_length=255)
+
+
+class DeleteEntityResponse(BaseModel):
+    entity_id: int
+    entity_name: str
+    platform_entity_key: str
+    deleted_fact_rows: int
+    deleted_source_documents: int
+    deleted_documents_by_collection: dict[str, int]
+    brand_mapping_removed: bool
+    history_preserved: bool = True

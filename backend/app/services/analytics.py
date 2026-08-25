@@ -564,8 +564,9 @@ async def get_flagged_reviews(
     pool = await get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT r.raw_text AS review_text, r.sentiment_label, r.confidence_score, "
-            "  r.aspect_category, de.entity_name, r.feedback_timestamp AS created_at "
+            "SELECT r.feedback_id, r.entity_id, r.raw_text AS review_text, "
+            "  r.sentiment_label, r.confidence_score, r.aspect_category, "
+            "  de.entity_name, r.feedback_timestamp AS created_at "
             "FROM fact_review_absa_results r "
             "LEFT JOIN dim_entities de ON de.entity_id = r.entity_id "
             f"WHERE {' AND '.join(clauses)} "
@@ -575,6 +576,8 @@ async def get_flagged_reviews(
         )
     return [
         FlaggedReview(
+            feedback_id=str(r["feedback_id"]),
+            entity_id=int(r["entity_id"]),
             review_text=r["review_text"],
             sentiment_label=r["sentiment_label"],
             confidence_score=(

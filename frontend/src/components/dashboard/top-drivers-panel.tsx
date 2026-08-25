@@ -1,6 +1,7 @@
 "use client"
 
-import { AlertTriangle } from "lucide-react"
+import Link from "next/link"
+import { AlertTriangle, ArrowRight } from "lucide-react"
 import { DataError } from "@/components/data-error"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -88,35 +89,46 @@ export function TopDriversPanel() {
           </div>
         ) : flagged.data?.reviews.length ? (
           <ul className="space-y-2">
-            {flagged.data.reviews.map((review, index) => (
+            {flagged.data.reviews.map((review) => (
               <li
-                key={`${review.created_at ?? "unknown"}-${index}`}
-                className="rounded-lg border bg-muted/20 p-3"
+                key={`${review.entity_id}-${review.feedback_id}-${review.aspect_category ?? "review"}`}
               >
-                <p
-                  className="line-clamp-2 text-sm leading-relaxed"
-                  {...myanmarLangProps(review.review_text)}
+                <Link
+                  href={`/entities/${review.entity_id}?review=${encodeURIComponent(review.feedback_id)}#reviews`}
+                  className="group flex items-start gap-3 rounded-lg border bg-muted/20 p-3 transition-colors hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Open flagged review${review.entity_name ? ` from ${review.entity_name}` : ""}`}
                 >
-                  {review.review_text || "Review text unavailable"}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  {review.entity_name && (
-                    <span {...myanmarLangProps(review.entity_name)}>
-                      {review.entity_name}
-                    </span>
-                  )}
-                  {review.aspect_category && (
-                    <Badge variant="outline" className="text-[11px]">
-                      {ASPECT_LABELS[review.aspect_category] ??
-                        review.aspect_category}
-                    </Badge>
-                  )}
-                  {review.confidence_score != null && (
-                    <span>
-                      {(review.confidence_score * 100).toFixed(0)}% confidence
-                    </span>
-                  )}
-                </div>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="line-clamp-2 text-sm leading-relaxed"
+                      {...myanmarLangProps(review.review_text)}
+                    >
+                      {review.review_text || "Review text unavailable"}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {review.entity_name && (
+                        <span {...myanmarLangProps(review.entity_name)}>
+                          {review.entity_name}
+                        </span>
+                      )}
+                      {review.aspect_category && (
+                        <Badge variant="outline" className="text-[11px]">
+                          {ASPECT_LABELS[review.aspect_category] ??
+                            review.aspect_category}
+                        </Badge>
+                      )}
+                      {review.confidence_score != null && (
+                        <span>
+                          {(review.confidence_score * 100).toFixed(0)}% confidence
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <ArrowRight
+                    className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                    aria-hidden="true"
+                  />
+                </Link>
               </li>
             ))}
           </ul>

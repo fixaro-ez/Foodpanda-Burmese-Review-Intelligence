@@ -12,6 +12,16 @@ import { api } from "@/lib/api"
 import { myanmarLangProps } from "@/lib/myanmar"
 import type { Brand, BrandWrite, EntitySentimentOverview } from "@/lib/types"
 
+function brandMappingError(cause: unknown, fallback: string) {
+  if (
+    cause instanceof TypeError &&
+    /fetch|load failed|network/i.test(cause.message)
+  ) {
+    return "The brand mapping service did not respond. Refresh the page and try again."
+  }
+  return cause instanceof Error ? cause.message : fallback
+}
+
 export function BrandMappingSettings({ entities }: { entities: EntitySentimentOverview[] }) {
   const query = useBrands()
   const [editing, setEditing] = useState<Brand | "new" | null>(null)
@@ -23,7 +33,7 @@ export function BrandMappingSettings({ entities }: { entities: EntitySentimentOv
     if (!window.confirm(`Delete the mapping for ${brand.brand_name}?`)) return
     setBusy(true); setError(null)
     try { await api.delete(`/api/brands/${brand.brand_id}`); query.refetch() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete mapping.") }
+    catch (cause) { setError(brandMappingError(cause, "Could not delete mapping.")) }
     finally { setBusy(false) }
   }
 
@@ -47,7 +57,7 @@ function BrandDialog({ editing, entities, brands, onClose, onSaved }: { editing:
     setSaving(true); setError(null)
     const body: BrandWrite = { brand_name: name.trim(), branch_entity_ids: branchIds }
     try { if (editing === "new") await api.post("/api/brands", body); else await api.put(`/api/brands/${editing.brand_id}`, body); onSaved() }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save mapping.") }
+    catch (cause) { setError(brandMappingError(cause, "Could not save mapping.")) }
     finally { setSaving(false) }
   }
 

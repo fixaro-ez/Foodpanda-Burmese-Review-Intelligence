@@ -3,6 +3,34 @@ export type DetectedScrapeUrl = {
   name: string
 }
 
+type PipelineRun = {
+  status: string
+  stats: Record<string, unknown> | null
+}
+
+export function scrapePipelineLabel(run: PipelineRun): string {
+  if (run.stats?.etl_status === "completed") return "Published"
+  if (run.stats?.etl_status === "not_requested") return "Collection only"
+  if (run.status !== "failed") return "—"
+
+  const phase = typeof run.stats?.phase === "string" ? run.stats.phase : ""
+  if (phase === "cleaning_reviews") return "Cleaning failed"
+  if (phase === "loading_models_and_absa") return "Analysis failed"
+  if (phase === "exporting_to_postgres" || phase === "finalizing") {
+    return "Publish failed"
+  }
+
+  // Legacy runs recorded only "etl". Infer the stage from their last progress.
+  if (phase === "etl") {
+    const progress = run.stats?.progress_percent
+    if (typeof progress !== "number") return "Pipeline failed"
+    if (progress >= 92) return "Publish failed"
+    if (progress >= 78) return "Analysis failed"
+    return "Cleaning failed"
+  }
+  return "Pipeline failed"
+}
+
 export function detectScrapeUrl(value: string): DetectedScrapeUrl {
   try {
     const url = new URL(value)

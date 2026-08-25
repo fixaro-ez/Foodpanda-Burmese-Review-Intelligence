@@ -167,9 +167,10 @@ export const api = {
     return handleResponse<T>(response)
   },
 
-  async delete<T>(path: string): Promise<T> {
+  async delete<T>(path: string, body?: unknown): Promise<T> {
     const response = await authenticatedFetch(path, {
       method: "DELETE",
+      body: body ? JSON.stringify(body) : undefined,
     })
     return handleResponse<T>(response)
   },

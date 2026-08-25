@@ -4,8 +4,23 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth import AuthUser, get_current_user
 from ..database import get_pool
-from ..models.entities import CreateEntity, Entity, EntityListResponse
-from ..services.entities import get_all_entities, get_entity_by_id
+from ..models.entities import (
+    CreateEntity,
+    DeleteEntityRequest,
+    DeleteEntityResponse,
+    Entity,
+    EntityListResponse,
+)
+from ..services.entities import (
+    EntityDeletionConflictError,
+    EntityDeletionConfirmationError,
+    EntityDeletionError,
+    EntityDeletionUnavailableError,
+    EntityNotFoundError,
+    delete_entity,
+    get_all_entities,
+    get_entity_by_id,
+)
 
 router = APIRouter()
 
@@ -22,6 +37,30 @@ async def get_entity(entity_id: int, user: AuthUser = Depends(get_current_user))
     if entity is None:
         raise HTTPException(status_code=404, detail="Entity not found")
     return entity
+
+
+@router.delete("/{entity_id}", response_model=DeleteEntityResponse)
+async def remove_entity(
+    entity_id: int,
+    body: DeleteEntityRequest,
+    user: AuthUser = Depends(get_current_user),
+):
+    try:
+        return await delete_entity(
+            entity_id,
+            confirmation=body.confirmation,
+            user_id=user.user_id,
+        )
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except EntityDeletionConfirmationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except EntityDeletionConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except EntityDeletionUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except EntityDeletionError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.post("", response_model=Entity, status_code=201)

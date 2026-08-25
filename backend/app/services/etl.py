@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
 from ..config import settings
 from ..database import get_pool
@@ -39,12 +40,49 @@ STALE_AFTER_MINUTES = 60
 _tasks: set[asyncio.Task[None]] = set()
 _absa_runtime: Any | None = None
 _absa_runtime_lock = threading.Lock()
+_mongo_client: MongoClient | None = None
+_mongo_client_lock = threading.Lock()
+MONGO_CONNECT_ATTEMPTS = 3
+MONGO_RETRY_BASE_SECONDS = 0.5
 
 
 def _get_mongo_client(timeout_ms: int = 3000) -> MongoClient:
-    client = MongoClient(settings.MONGO_URI, serverSelectionTimeoutMS=timeout_ms)
-    client.admin.command("ping")
-    return client
+    """Return a healthy process-wide client, retrying transient topology loss."""
+    global _mongo_client
+    with _mongo_client_lock:
+        last_error: PyMongoError | None = None
+        for attempt in range(MONGO_CONNECT_ATTEMPTS):
+            if _mongo_client is None:
+                _mongo_client = MongoClient(
+                    settings.MONGO_URI,
+                    serverSelectionTimeoutMS=5000,
+                    connectTimeoutMS=timeout_ms,
+                    socketTimeoutMS=30000,
+                    retryReads=True,
+                    retryWrites=True,
+                )
+            try:
+                _mongo_client.admin.command("ping")
+                return _mongo_client
+            except PyMongoError as exc:
+                last_error = exc
+                _mongo_client.close()
+                _mongo_client = None
+                if attempt + 1 < MONGO_CONNECT_ATTEMPTS:
+                    time.sleep(MONGO_RETRY_BASE_SECONDS * (2 ** attempt))
+        assert last_error is not None
+        raise last_error
+
+
+def close_etl_resources() -> None:
+    """Release retained database and model resources during app shutdown."""
+    global _mongo_client, _absa_runtime
+    with _absa_runtime_lock:
+        _absa_runtime = None
+    with _mongo_client_lock:
+        if _mongo_client is not None:
+            _mongo_client.close()
+            _mongo_client = None
 
 
 def _dict(value: Any) -> dict[str, Any]:
@@ -100,18 +138,21 @@ async def _launch(run_type: str, user_id: str | None, work: Callable[[], Awaitab
 def _clean_sync(reprocess: bool) -> dict[str, Any]:
     from burmese_absa import clean_feedbacks as cleaning
 
-    db = cleaning.get_db(settings.MONGO_URI)
-    try:
-        if reprocess:
-            db[cleaning.CLEANED_FEEDBACKS_COLLECTION].drop()
-        pending = cleaning.get_unprocessed_ids(
-            cleaning.FEEDBACKS_COLLECTION,
-            cleaning.CLEANED_FEEDBACKS_COLLECTION,
-            db,
-        )
-        return cleaning.process_feedbacks(pending, db)
-    finally:
-        db.client.close()
+    started = time.perf_counter()
+    db = _get_mongo_client()[DB_NAME]
+    if reprocess:
+        db[cleaning.CLEANED_FEEDBACKS_COLLECTION].drop()
+    pending = cleaning.get_unprocessed_ids(
+        cleaning.FEEDBACKS_COLLECTION,
+        cleaning.CLEANED_FEEDBACKS_COLLECTION,
+        db,
+    )
+    stats = cleaning.process_feedbacks(pending, db)
+    return {
+        "pending": len(pending),
+        **stats,
+        "seconds": round(time.perf_counter() - started, 2),
+    }
 
 
 def _absa_sync(reprocess: bool, threshold: float) -> dict[str, Any]:
@@ -121,60 +162,61 @@ def _absa_sync(reprocess: bool, threshold: float) -> dict[str, Any]:
     global _absa_runtime
     started = time.perf_counter()
     with _absa_runtime_lock:
-        client, db = absa.get_db(settings.MONGO_URI)
-        try:
-            if reprocess:
-                db[absa.OUTPUT_FEEDBACKS].drop()
+        db = _get_mongo_client()[DB_NAME]
+        if reprocess:
+            db[absa.OUTPUT_FEEDBACKS].drop()
 
-            pending = absa.get_pending_feedback_ids(db, threshold)
-            if not pending:
-                return {
-                    "pipeline": "feedbacks",
-                    "model_cache": "not_needed",
-                    "pending": 0,
-                    "processed": 0,
-                    "written": 0,
-                    "seconds": round(time.perf_counter() - started, 2),
-                }
-
-            cache_state = "warm"
-            if _absa_runtime is None:
-                cache_state = "cold_loaded"
-                _absa_runtime = absa.load_absa_runtime()
-
-            runtime = _absa_runtime
-            stats = absa.run_feedbacks_pipeline(
-                db,
-                runtime.aspect_tokenizer,
-                runtime.aspect_model,
-                runtime.sentiment_tokenizer,
-                runtime.sentiment_model,
-                runtime.device,
-                runtime.dtype,
-                runtime.batch_size,
-                threshold,
-            )
+        pending = absa.get_pending_feedback_ids(db, threshold)
+        if not pending:
             return {
                 "pipeline": "feedbacks",
-                "model_cache": cache_state,
-                "pending": len(pending),
-                **stats,
+                "model_cache": "not_needed",
+                "pending": 0,
+                "processed": 0,
+                "written": 0,
                 "seconds": round(time.perf_counter() - started, 2),
             }
-        finally:
-            client.close()
+
+        cache_state = "warm"
+        if _absa_runtime is None:
+            cache_state = "cold_loaded"
+            _absa_runtime = absa.load_absa_runtime()
+
+        runtime = _absa_runtime
+        stats = absa.run_feedbacks_pipeline(
+            db,
+            runtime.aspect_tokenizer,
+            runtime.aspect_model,
+            runtime.sentiment_tokenizer,
+            runtime.sentiment_model,
+            runtime.device,
+            runtime.dtype,
+            runtime.batch_size,
+            threshold,
+        )
+        return {
+            "pipeline": "feedbacks",
+            "model_cache": cache_state,
+            "pending": len(pending),
+            **stats,
+            "seconds": round(time.perf_counter() - started, 2),
+        }
 
 
 def _export_sync() -> dict[str, Any]:
     from nlp.export_to_postgres import export_all, postgres_connection
 
+    started = time.perf_counter()
     mongo = _get_mongo_client(timeout_ms=5000)
     postgres = postgres_connection()
     try:
-        return export_all(mongo[DB_NAME], postgres)
+        stats = export_all(mongo[DB_NAME], postgres)
+        return {
+            **stats,
+            "seconds": round(time.perf_counter() - started, 2),
+        }
     finally:
         postgres.close()
-        mongo.close()
 
 
 async def run_clean_etl(collection: str = "feedbacks", reprocess: bool = False, user_id: str | None = None) -> str:
@@ -221,16 +263,13 @@ async def run_full_etl(
 async def get_status() -> ETLStatusResponse:
     def mongo_counts() -> dict[str, int]:
         client = _get_mongo_client()
-        try:
-            db = client[DB_NAME]
-            return {
-                "restaurant_metadata": db[CONTENTS].count_documents({"source_type": "foodpanda"}),
-                "feedbacks_raw": db[FEEDBACKS].count_documents({}),
-                "feedbacks_cleaned": db[CLEANED_FEEDBACKS].count_documents({}),
-                "feedbacks_absa": db[OUTPUT_FEEDBACKS].count_documents({}),
-            }
-        finally:
-            client.close()
+        db = client[DB_NAME]
+        return {
+            "restaurant_metadata": db[CONTENTS].count_documents({"source_type": "foodpanda"}),
+            "feedbacks_raw": db[FEEDBACKS].count_documents({}),
+            "feedbacks_cleaned": db[CLEANED_FEEDBACKS].count_documents({}),
+            "feedbacks_absa": db[OUTPUT_FEEDBACKS].count_documents({}),
+        }
     mongo = await asyncio.to_thread(mongo_counts)
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -265,15 +304,12 @@ async def get_health() -> ETLHealthResponse:
     try:
         def count_mongo() -> dict[str, int]:
             client = _get_mongo_client()
-            try:
-                db = client[DB_NAME]
-                return {
-                    "raw_reviews": db[FEEDBACKS].count_documents({}),
-                    "cleaned_reviews": db[CLEANED_FEEDBACKS].count_documents({}),
-                    "absa_reviews": db[OUTPUT_FEEDBACKS].count_documents({}),
-                }
-            finally:
-                client.close()
+            db = client[DB_NAME]
+            return {
+                "raw_reviews": db[FEEDBACKS].count_documents({}),
+                "cleaned_reviews": db[CLEANED_FEEDBACKS].count_documents({}),
+                "absa_reviews": db[OUTPUT_FEEDBACKS].count_documents({}),
+            }
         mongo_counts = await asyncio.to_thread(count_mongo)
         nodes.append(PipelineNodeHealth(
             id="mongodb", label="MongoDB", status="healthy", metrics=mongo_counts,

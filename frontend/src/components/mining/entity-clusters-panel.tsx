@@ -2,61 +2,34 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import {
-  AlertTriangle,
-  Boxes,
-  ExternalLink,
-  GitBranch,
-  ScatterChart,
-} from "lucide-react"
+import { AlertTriangle, ExternalLink, ScatterChart } from "lucide-react"
 
 import { DataError } from "@/components/data-error"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useApi } from "@/hooks/use-api"
-import {
-  convexHull,
-  formatMiningMetric,
-  MINING_AXIS_LABELS,
-  miningMetricValue,
-  type PlotPoint,
-} from "@/lib/mining-visuals"
 import { myanmarLangProps } from "@/lib/myanmar"
+import { buildBranchLabelLayout } from "@/lib/mining-visuals"
 import type {
-  ClusterAlgorithm,
   EntityCluster,
   EntityClusterMember,
   EntityClusterResponse,
-  MiningAxis,
 } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
-interface EntityClustersPanelProps {
+interface BranchSegmentsPanelProps {
   entityId: number | null
   compareIds: number[]
   days: number
 }
 
-const AXES = Object.keys(MINING_AXIS_LABELS) as MiningAxis[]
-const CLUSTER_COLORS = [
-  "var(--entity-self)",
-  "var(--entity-compare-1)",
-  "var(--entity-compare-2)",
-  "var(--sentiment-positive)",
-  "var(--sentiment-neutral)",
-  "var(--sentiment-negative)",
-]
+interface Segment {
+  cluster: EntityCluster
+  label: string
+  description: string
+  color: string
+}
 
 interface Scale {
   min: number
@@ -64,17 +37,28 @@ interface Scale {
   map: (value: number) => number
 }
 
+const SEGMENT_COLORS = {
+  healthy: "var(--sentiment-positive)",
+  mixed: "var(--sentiment-neutral)",
+  pressure: "var(--sentiment-negative)",
+}
+
+function percent(value: number) {
+  return `${(value * 100).toFixed(1)}%`
+}
+
 function makeScale(
   values: number[],
   outputStart: number,
   outputEnd: number,
-  boundedRatio: boolean
+  boundedRatio = false
 ): Scale {
   const min = Math.min(...values)
   const max = Math.max(...values)
   const padding = max === min ? Math.max(Math.abs(max) * 0.1, 0.1) : 0
-  const domainMin = boundedRatio ? Math.max(0, min - padding) : min - padding
+  const domainMin = boundedRatio ? Math.max(0, min - padding) : Math.max(0, min - padding)
   const domainMax = boundedRatio ? Math.min(1, max + padding) : max + padding
+
   return {
     min: domainMin,
     max: domainMax,
@@ -92,49 +76,89 @@ function tickValues(scale: Scale) {
   })
 }
 
-function EntityScatterPlot({
-  clusters,
-  xAxis,
-  yAxis,
+function describeSegments(clusters: EntityCluster[]): Segment[] {
+  const ordered = [...clusters].sort(
+    (left, right) => left.centroid.negative_ratio - right.centroid.negative_ratio
+  )
+
+  return ordered.map((cluster, index) => {
+    if (ordered.length === 1) {
+      return {
+        cluster,
+        label: "Selected branches",
+        description: "Branches with similar complaint share and review volume.",
+        color: SEGMENT_COLORS.mixed,
+      }
+    }
+
+    if (index === 0) {
+      return {
+        cluster,
+        label: "Healthier sentiment",
+        description: "Lower complaint share relative to this branch set.",
+        color: SEGMENT_COLORS.healthy,
+      }
+    }
+
+    if (index === ordered.length - 1) {
+      return {
+        cluster,
+        label: "Higher complaint pressure",
+        description: "Higher complaint share relative to this branch set.",
+        color: SEGMENT_COLORS.pressure,
+      }
+    }
+
+    return {
+      cluster,
+      label: "Mixed sentiment",
+      description: "Sits between the healthier and higher-pressure groups.",
+      color: SEGMENT_COLORS.mixed,
+    }
+  })
+}
+
+function BranchSegmentMap({
+  segments,
   selectedEntityId,
   onSelect,
 }: {
-  clusters: EntityCluster[]
-  xAxis: MiningAxis
-  yAxis: MiningAxis
+  segments: Segment[]
   selectedEntityId: number | null
   onSelect: (entity: EntityClusterMember) => void
 }) {
   const width = 780
   const height = 440
-  const margin = { left: 74, right: 28, top: 26, bottom: 64 }
-  const allEntities = clusters.flatMap((cluster) => cluster.entities)
+  const margin = { left: 74, right: 28, top: 28, bottom: 64 }
+  const entities = segments.flatMap((segment) => segment.cluster.entities)
   const xScale = makeScale(
-    allEntities.map((entity) => miningMetricValue(entity, xAxis)),
+    entities.map((entity) => entity.negative_ratio),
     margin.left,
     width - margin.right,
-    xAxis !== "total_reviews"
+    true
   )
   const yScale = makeScale(
-    allEntities.map((entity) => miningMetricValue(entity, yAxis)),
+    entities.map((entity) => entity.total_reviews),
     height - margin.bottom,
-    margin.top,
-    yAxis !== "total_reviews"
+    margin.top
   )
-
-  const plotClusters = clusters.map((cluster, index) => {
-    const points: PlotPoint[] = cluster.entities.map((entity) => ({
-      x: xScale.map(miningMetricValue(entity, xAxis)),
-      y: yScale.map(miningMetricValue(entity, yAxis)),
-      entity,
-    }))
-    return {
-      cluster,
-      color: CLUSTER_COLORS[index % CLUSTER_COLORS.length],
-      points,
-      hull: convexHull(points),
+  const labelLayouts = buildBranchLabelLayout(
+    entities.map((entity) => ({
+      entityId: entity.entity_id,
+      name: entity.entity_name,
+      x: xScale.map(entity.negative_ratio),
+      y: yScale.map(entity.total_reviews),
+    })),
+    {
+      left: margin.left + 4,
+      right: width - margin.right - 4,
+      top: margin.top + 4,
+      bottom: height - margin.bottom - 4,
     }
-  })
+  )
+  const labelByEntityId = new Map(
+    labelLayouts.map((label) => [label.entityId, label])
+  )
 
   return (
     <div className="overflow-x-auto rounded-xl border bg-background">
@@ -142,7 +166,7 @@ function EntityScatterPlot({
         viewBox={`0 0 ${width} ${height}`}
         className="block min-h-[25rem] min-w-[42rem] w-full"
         role="img"
-        aria-label={`Entity comparison chart using ${MINING_AXIS_LABELS[xAxis]} and ${MINING_AXIS_LABELS[yAxis]}`}
+        aria-label="Branch segment map comparing negative aspect share and review volume"
       >
         {tickValues(xScale).map((tick) => {
           const x = xScale.map(tick)
@@ -163,11 +187,12 @@ function EntityScatterPlot({
                 fill="var(--muted-foreground)"
                 className="text-[11px]"
               >
-                {formatMiningMetric(tick, xAxis)}
+                {percent(tick)}
               </text>
             </g>
           )
         })}
+
         {tickValues(yScale).map((tick) => {
           const y = yScale.map(tick)
           return (
@@ -187,68 +212,88 @@ function EntityScatterPlot({
                 fill="var(--muted-foreground)"
                 className="text-[11px]"
               >
-                {formatMiningMetric(tick, yAxis)}
+                {Math.round(tick).toLocaleString()}
               </text>
             </g>
           )
         })}
 
-        {plotClusters.map(({ cluster, color, hull }) =>
-          hull.length >= 3 ? (
-            <path
-              key={`hull-${cluster.cluster_id}`}
-              d={`${hull
-                .map(
-                  (point, index) =>
-                    `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`
-                )
-                .join(" ")} Z`}
-              fill={color}
-              fillOpacity="0.1"
-              stroke={color}
-              strokeOpacity="0.8"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          ) : null
-        )}
+        {segments.flatMap((segment) =>
+          segment.cluster.entities.map((entity) => {
+            const x = xScale.map(entity.negative_ratio)
+            const y = yScale.map(entity.total_reviews)
+            const selected = entity.entity_id === selectedEntityId
+            const label = labelByEntityId.get(entity.entity_id)
 
-        {plotClusters.flatMap(({ cluster, color, points }) =>
-          points.map((point) => {
-            const selected = point.entity.entity_id === selectedEntityId
-            const radius =
-              7 +
-              Math.min(
-                7,
-                Math.log10(Math.max(point.entity.total_reviews, 1)) * 2
-              )
             return (
               <g
-                key={`${cluster.cluster_id}-${point.entity.entity_id}`}
-                transform={`translate(${point.x} ${point.y})`}
+                key={entity.entity_id}
+                transform={`translate(${x} ${y})`}
                 role="button"
                 tabIndex={0}
-                aria-label={`${point.entity.entity_name}, ${MINING_AXIS_LABELS[xAxis]} ${formatMiningMetric(miningMetricValue(point.entity, xAxis), xAxis)}, ${MINING_AXIS_LABELS[yAxis]} ${formatMiningMetric(miningMetricValue(point.entity, yAxis), yAxis)}`}
-                onMouseEnter={() => onSelect(point.entity)}
-                onFocus={() => onSelect(point.entity)}
-                onClick={() => onSelect(point.entity)}
+                aria-label={`${entity.entity_name}, ${percent(entity.negative_ratio)} negative aspect share, ${entity.total_reviews} reviews, ${segment.label}`}
+                onMouseEnter={() => onSelect(entity)}
+                onFocus={() => onSelect(entity)}
+                onClick={() => onSelect(entity)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault()
+                    onSelect(entity)
+                  }
+                }}
                 className="cursor-pointer outline-none"
               >
+                {label && (
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2={label.anchorX - x}
+                    y2={label.anchorY - y}
+                    stroke={selected ? "var(--foreground)" : "var(--muted-foreground)"}
+                    strokeOpacity={selected ? 0.55 : 0.3}
+                    strokeWidth="1"
+                  />
+                )}
                 <circle
-                  r={selected ? radius + 5 : radius}
-                  fill={color}
+                  r={selected ? 14 : 10}
+                  fill={segment.color}
                   fillOpacity={selected ? 1 : 0.82}
                   stroke={selected ? "var(--foreground)" : "var(--card)"}
-                  strokeWidth={selected ? 2.5 : 2}
+                  strokeWidth={selected ? 3 : 2}
                 />
-                <text
-                  y={-radius - 7}
-                  textAnchor="middle"
-                  fill="currentColor"
-                  className="text-[11px] font-medium"
-                >
-                  {point.entity.entity_name}
-                </text>
+                {label && (
+                  <g transform={`translate(${label.x - x} ${label.y - y})`}>
+                    <rect
+                      width={label.width}
+                      height={label.height}
+                      rx="4"
+                      fill="var(--background)"
+                      fillOpacity={selected ? 0.98 : 0.88}
+                      stroke={selected ? "var(--border)" : "none"}
+                    />
+                    <text
+                      x={label.width / 2}
+                      y="14"
+                      textAnchor="middle"
+                      fill="currentColor"
+                      className={cn(
+                        "text-[10px]",
+                        selected ? "font-semibold" : "font-medium"
+                      )}
+                      {...myanmarLangProps(entity.entity_name)}
+                    >
+                      {label.lines.map((line, index) => (
+                        <tspan
+                          key={`${entity.entity_id}-${line}-${index}`}
+                          x={label.width / 2}
+                          dy={index === 0 ? 0 : 12}
+                        >
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  </g>
+                )}
               </g>
             )
           })
@@ -261,7 +306,7 @@ function EntityScatterPlot({
           fill="var(--foreground)"
           className="text-xs font-medium"
         >
-          {MINING_AXIS_LABELS[xAxis]}
+          Negative aspect share
         </text>
         <text
           transform={`translate(18 ${(margin.top + height - margin.bottom) / 2}) rotate(-90)`}
@@ -269,21 +314,19 @@ function EntityScatterPlot({
           fill="var(--foreground)"
           className="text-xs font-medium"
         >
-          {MINING_AXIS_LABELS[yAxis]}
+          Reviews analyzed
         </text>
       </svg>
-      <div className="flex flex-wrap gap-x-4 gap-y-2 border-t px-4 py-3">
-        {clusters.map((cluster, index) => (
-          <span key={cluster.cluster_id} className="flex items-center gap-2 text-xs">
+
+      <div className="flex flex-wrap gap-x-5 gap-y-2 border-t px-4 py-3">
+        {segments.map((segment) => (
+          <span key={segment.cluster.cluster_id} className="flex items-center gap-2 text-xs">
             <span
               className="h-2.5 w-2.5 rounded-full"
-              style={{
-                backgroundColor:
-                  CLUSTER_COLORS[index % CLUSTER_COLORS.length],
-              }}
+              style={{ backgroundColor: segment.color }}
               aria-hidden="true"
             />
-            {cluster.label.replace(/^Cluster/i, "Group")} · {cluster.entities.length}
+            {segment.label} · {segment.cluster.entities.length}
           </span>
         ))}
       </div>
@@ -291,76 +334,66 @@ function EntityScatterPlot({
   )
 }
 
-function EntityDetails({
+function BranchDetails({
   entity,
-  cluster,
-  xAxis,
-  yAxis,
+  segment,
   days,
 }: {
-  entity: EntityClusterMember | null
-  cluster: EntityCluster | null
-  xAxis: MiningAxis
-  yAxis: MiningAxis
+  entity: EntityClusterMember
+  segment: Segment
   days: number
 }) {
-  if (!entity) {
-    return (
-      <aside className="flex min-h-72 items-center justify-center rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-        Select a dot to compare that entity with the rest of its group.
-      </aside>
-    )
-  }
-
-  const profileAxes = Array.from(
-    new Set<MiningAxis>([
-      xAxis,
-      yAxis,
-      "positive_ratio",
-      "negative_ratio",
-      "avg_confidence",
-    ])
-  )
-
   return (
-    <aside className="rounded-xl border bg-background p-4">
+    <aside className="rounded-xl border bg-background p-5 xl:sticky xl:top-24">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3
-            className="text-base font-semibold"
+            className="text-lg font-semibold tracking-tight"
             {...myanmarLangProps(entity.entity_name)}
           >
             {entity.entity_name}
           </h3>
-          <p className="mt-1 text-xs capitalize text-muted-foreground">
-            {entity.platform}
-          </p>
+          <p className="mt-1 text-xs capitalize text-muted-foreground">{entity.platform}</p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <Badge variant="secondary">
-            {cluster?.label.replace(/^Cluster/i, "Group") ?? "Entity profile"}
-          </Badge>
-          <span className="text-xs text-muted-foreground">
-            {entity.total_reviews} reviews
-          </span>
-        </div>
+        <Badge
+          variant="outline"
+          style={{ borderColor: segment.color, color: segment.color }}
+        >
+          {segment.label}
+        </Badge>
       </div>
-      <dl className="mt-4 space-y-3">
-        {profileAxes.map((axis) => (
-          <div
-            key={axis}
-            className="flex items-center justify-between gap-4 border-b pb-2 text-sm last:border-0"
-          >
-            <dt className="text-muted-foreground">{MINING_AXIS_LABELS[axis]}</dt>
-            <dd className="font-mono font-medium">
-              {formatMiningMetric(miningMetricValue(entity, axis), axis)}
-            </dd>
-          </div>
-        ))}
+
+      <p className="mt-4 text-sm leading-6 text-muted-foreground">
+        {segment.description} Segments are relative to the branches in the current
+        filter, not a universal performance grade.
+      </p>
+
+      <dl className="mt-5 space-y-3 text-sm">
+        <div className="flex items-center justify-between gap-4 border-b pb-3">
+          <dt className="text-muted-foreground">Negative aspect share</dt>
+          <dd className="font-semibold text-sentiment-negative-foreground">
+            {percent(entity.negative_ratio)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-b pb-3">
+          <dt className="text-muted-foreground">Positive aspect share</dt>
+          <dd className="font-semibold text-sentiment-positive-foreground">
+            {percent(entity.positive_ratio)}
+          </dd>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-b pb-3">
+          <dt className="text-muted-foreground">Reviews analyzed</dt>
+          <dd className="font-semibold">{entity.total_reviews.toLocaleString()}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <dt className="text-muted-foreground">Model confidence</dt>
+          <dd className="font-semibold">{percent(entity.avg_confidence)}</dd>
+        </div>
       </dl>
-      <Button asChild variant="outline" className="mt-5 w-full">
+
+      <Button asChild variant="outline" className="mt-6 w-full">
         <Link href={`/entities/${entity.entity_id}?days=${days}#reviews`}>
-          View reviews
+          View branch reviews
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </Link>
       </Button>
@@ -368,15 +401,11 @@ function EntityDetails({
   )
 }
 
-export function EntityClustersPanel({
+export function BranchSegmentsPanel({
   entityId,
   compareIds,
   days,
-}: EntityClustersPanelProps) {
-  const [algorithm, setAlgorithm] = useState<ClusterAlgorithm>("kmeans")
-  const [k, setK] = useState(3)
-  const [xAxis, setXAxis] = useState<MiningAxis>("positive_ratio")
-  const [yAxis, setYAxis] = useState<MiningAxis>("negative_ratio")
+}: BranchSegmentsPanelProps) {
   const [selectedEntityId, setSelectedEntityId] = useState<number | null>(null)
   const entityIds = useMemo(
     () =>
@@ -385,219 +414,153 @@ export function EntityClustersPanel({
         : [entityId, ...compareIds.filter((id) => id !== entityId)],
     [compareIds, entityId]
   )
-  const effectiveK = algorithm === "hierarchical" ? 3 : k
   const path = useMemo(() => {
     const params = new URLSearchParams({
       days: String(days),
-      algorithm,
-      k: String(effectiveK),
-      x_axis: xAxis,
-      y_axis: yAxis,
+      algorithm: "kmeans",
+      k: "3",
+      x_axis: "negative_ratio",
+      y_axis: "total_reviews",
     })
     if (entityIds.length) params.set("entity_ids", entityIds.join(","))
     return `/api/mining/clusters?${params}`
-  }, [algorithm, days, effectiveK, entityIds, xAxis, yAxis])
+  }, [days, entityIds])
   const query = useApi<EntityClusterResponse>(path)
-  const clusters = query.data?.clusters ?? []
-  const allEntities = clusters.flatMap((cluster) => cluster.entities)
-  const selectedEntity =
-    allEntities.find((entity) => entity.entity_id === selectedEntityId) ??
-    allEntities[0] ??
-    null
-  const selectedCluster =
-    clusters.find((cluster) =>
-      cluster.entities.some(
-        (entity) => entity.entity_id === selectedEntity?.entity_id
-      )
-    ) ?? null
-  const hasSmallHull = clusters.some(
-    (cluster) => cluster.entities.length > 0 && cluster.entities.length < 3
+  const segments = useMemo(
+    () => describeSegments(query.data?.clusters ?? []),
+    [query.data?.clusters]
   )
+  const selectedEntity =
+    segments
+      .flatMap((segment) => segment.cluster.entities)
+      .find((entity) => entity.entity_id === selectedEntityId) ??
+    segments[0]?.cluster.entities[0] ??
+    null
+  const selectedSegment = selectedEntity
+    ? segments.find((segment) =>
+        segment.cluster.entities.some(
+          (entity) => entity.entity_id === selectedEntity.entity_id
+        )
+      ) ?? null
+    : null
+
+  if (query.loading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <Skeleton className="h-[30rem] w-full rounded-xl" />
+          <Skeleton className="h-[30rem] w-full rounded-xl" />
+        </div>
+      </div>
+    )
+  }
+
+  if (query.error) {
+    return <DataError message={query.error} onRetry={query.refetch} />
+  }
+
+  if (query.data?.meta && !query.data.meta.sufficient_data) {
+    return (
+      <div
+        className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-sentiment-neutral/30 bg-sentiment-neutral/5 p-8 text-center"
+        role="status"
+      >
+        <AlertTriangle
+          className="h-8 w-8 text-sentiment-neutral-foreground"
+          aria-hidden="true"
+        />
+        <h2 className="mt-4 text-base font-semibold">Add more branches to form segments</h2>
+        <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
+          This selection contains {query.data.meta.total_entities} eligible branches.
+          Branch Segments needs at least three. Add comparison branches or clear the
+          branch filter to segment all branches.
+        </p>
+      </div>
+    )
+  }
+
+  if (!segments.length || !selectedEntity || !selectedSegment) {
+    return (
+      <div className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center">
+        <ScatterChart className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+        <h2 className="mt-4 text-base font-semibold">No branches to segment</h2>
+        <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+          Widen the date range to include branches with analyzed Foodpanda reviews.
+        </p>
+      </div>
+    )
+  }
 
   return (
-    <Card>
-      <CardContent className="p-5">
-        <div className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.1fr_auto] xl:items-end">
-          <div className="space-y-2">
-            <span className="text-sm font-medium">Compare by</span>
-            <Select
-              value={xAxis}
-              onValueChange={(value) => setXAxis(value as MiningAxis)}
-            >
-              <SelectTrigger className="min-h-11" aria-label="Select first comparison measure">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {AXES.map((axis) => (
-                  <SelectItem key={axis} value={axis} disabled={axis === yAxis}>
-                    {MINING_AXIS_LABELS[axis]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <span className="text-sm font-medium">Against</span>
-            <Select
-              value={yAxis}
-              onValueChange={(value) => setYAxis(value as MiningAxis)}
-            >
-              <SelectTrigger className="min-h-11" aria-label="Select second comparison measure">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {AXES.map((axis) => (
-                  <SelectItem key={axis} value={axis} disabled={axis === xAxis}>
-                    {MINING_AXIS_LABELS[axis]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <span className="text-sm font-medium">Method</span>
-            <div className="flex min-h-11 rounded-lg border bg-background p-1">
-              <Button
-                type="button"
-                size="sm"
-                className="flex-1"
-                variant={algorithm === "kmeans" ? "secondary" : "ghost"}
-                onClick={() => setAlgorithm("kmeans")}
-                aria-pressed={algorithm === "kmeans"}
-                aria-label="Fixed groups using K-Means"
-              >
-                <Boxes className="h-4 w-4" aria-hidden="true" />
-                Fixed groups
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className="flex-1"
-                variant={algorithm === "hierarchical" ? "secondary" : "ghost"}
-                onClick={() => setAlgorithm("hierarchical")}
-                aria-pressed={algorithm === "hierarchical"}
-                aria-label="Similarity tree using hierarchical clustering"
-              >
-                <GitBranch className="h-4 w-4" aria-hidden="true" />
-                Similarity tree
-              </Button>
-            </div>
-          </div>
-          {algorithm === "kmeans" ? (
-            <div className="space-y-2">
-              <span className="text-sm font-medium">Groups</span>
-              <Select value={String(k)} onValueChange={(value) => setK(Number(value))}>
-                <SelectTrigger className="min-h-11 w-full xl:w-28" aria-label="Select number of groups">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[2, 3, 4, 5, 6].map((value) => (
-                    <SelectItem key={value} value={String(value)}>
-                      {value}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : (
-            <div className="flex min-h-11 items-end pb-3">
-              <span className="text-xs text-muted-foreground">Creates 3 groups</span>
-            </div>
-          )}
+    <section aria-labelledby="branch-segments-title" className="space-y-5">
+      <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 id="branch-segments-title" className="text-lg font-semibold tracking-tight">
+            Branches with similar review pressure
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Groups branches by negative aspect share and review volume so operating
+            teams can scan comparable branch conditions.
+          </p>
         </div>
+        <Badge variant="outline">
+          {query.data?.meta?.total_entities ?? 0} branches analyzed
+        </Badge>
+      </div>
 
-        {query.loading ? (
-          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-            <Skeleton className="h-[30rem] w-full rounded-xl" />
-            <Skeleton className="h-[30rem] w-full rounded-xl" />
-          </div>
-        ) : query.error ? (
-          <div className="mt-4">
-            <DataError message={query.error} onRetry={query.refetch} />
-          </div>
-        ) : query.data?.meta && !query.data.meta.sufficient_data ? (
-          <div
-            className="mt-4 flex min-h-72 flex-col items-center justify-center rounded-xl border border-sentiment-neutral/30 bg-sentiment-neutral/5 p-8 text-center"
-            role="status"
+      <div className="grid overflow-hidden rounded-xl border bg-background md:grid-cols-3">
+        {segments.map((segment) => (
+          <button
+            key={segment.cluster.cluster_id}
+            type="button"
+            onClick={() => {
+              const firstEntity = segment.cluster.entities[0]
+              if (firstEntity) setSelectedEntityId(firstEntity.entity_id)
+            }}
+            className={cn(
+              "p-4 text-left transition-colors hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:border-r md:last:border-r-0",
+              selectedSegment.cluster.cluster_id === segment.cluster.cluster_id &&
+                "bg-muted/45"
+            )}
           >
-            <AlertTriangle
-              className="h-7 w-7 text-sentiment-neutral-foreground"
-              aria-hidden="true"
-            />
-            <h3 className="mt-3 font-medium">Not enough entities to form groups</h3>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
-              This filter returns {query.data.meta.total_entities}{" "}
-              {query.data.meta.total_entities === 1 ? "entity" : "entities"}.
-              The selected configuration needs at least{" "}
-              {query.data.meta.minimum_entities}. Add comparison entities,
-              choose fewer groups, or widen the date range.
-            </p>
-            <details className="mt-4 max-w-xl text-xs text-muted-foreground">
-              <summary className="cursor-pointer font-medium text-foreground">
-                Why more entities are needed
-              </summary>
-              <p className="mt-2 leading-5">{query.data.meta.assumption}</p>
-            </details>
-          </div>
-        ) : clusters.length ? (
-          <>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">
-                {query.data?.meta?.actual_clusters ?? clusters.length} groups
-              </Badge>
-              <Badge variant="outline">
-                {query.data?.meta?.total_entities ?? allEntities.length} entities
-              </Badge>
-              <Badge variant="outline" className="capitalize">
-                {algorithm === "kmeans" ? "Fixed groups" : "Similarity tree"}
-              </Badge>
-            </div>
-            {hasSmallHull && (
-              <div className="mt-4 flex gap-3 rounded-lg border p-3 text-xs text-muted-foreground">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Small groups appear as points only.
-              </div>
-            )}
-            <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-              <EntityScatterPlot
-                clusters={clusters}
-                xAxis={xAxis}
-                yAxis={yAxis}
-                selectedEntityId={selectedEntity?.entity_id ?? null}
-                onSelect={(entity) => setSelectedEntityId(entity.entity_id)}
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: segment.color }}
+                aria-hidden="true"
               />
-              <EntityDetails
-                entity={selectedEntity}
-                cluster={selectedCluster}
-                xAxis={xAxis}
-                yAxis={yAxis}
-                days={days}
-              />
-            </div>
-            {query.data?.meta?.assumption && (
-              <details className="mt-4 text-xs text-muted-foreground">
-                <summary className="cursor-pointer font-medium text-foreground">
-                  How entities are grouped
-                </summary>
-                <p className="mt-2 max-w-3xl leading-5">
-                  Fixed groups uses K-Means; Similarity tree uses hierarchical
-                  clustering. {" "}
-                  {query.data.meta.assumption}
-                </p>
-              </details>
-            )}
-          </>
-        ) : (
-          <div className="mt-4 flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center">
-            <ScatterChart className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
-            <h3 className="mt-3 font-medium">No entities to compare</h3>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              Widen the date range or clear the entity filter to include more
-              entities with analyzed reviews.
-            </p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+              {segment.label}
+            </span>
+            <span className="mt-2 block text-2xl font-semibold tracking-tight">
+              {segment.cluster.entities.length}
+            </span>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              branches · {percent(segment.cluster.centroid.negative_ratio)} average negative share
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <BranchSegmentMap
+          segments={segments}
+          selectedEntityId={selectedEntity.entity_id}
+          onSelect={(entity) => setSelectedEntityId(entity.entity_id)}
+        />
+        <BranchDetails entity={selectedEntity} segment={selectedSegment} days={days} />
+      </div>
+
+      <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer font-medium text-foreground">
+          How branch segments are calculated
+        </summary>
+        <p className="mt-2 max-w-3xl leading-5">
+          Three groups are generated from negative aspect share and distinct review
+          count after normalization. Labels describe each group relative to the current
+          selection. {query.data?.meta?.assumption}
+        </p>
+      </details>
+    </section>
   )
 }

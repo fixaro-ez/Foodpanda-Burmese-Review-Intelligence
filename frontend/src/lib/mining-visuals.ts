@@ -154,6 +154,209 @@ export interface PlotPoint {
   entity: EntityClusterMember
 }
 
+export interface BranchLabelPoint {
+  entityId: number
+  name: string
+  x: number
+  y: number
+}
+
+export interface BranchLabelLayout {
+  entityId: number
+  lines: string[]
+  x: number
+  y: number
+  width: number
+  height: number
+  anchorX: number
+  anchorY: number
+}
+
+interface LabelBounds {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+interface LabelBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const LABEL_LINE_HEIGHT = 12
+const LABEL_MAX_LINE_WIDTH = 126
+
+function estimatedTextWidth(value: string) {
+  return Array.from(value).reduce((width, character) => {
+    if (/\s/.test(character)) return width + 3.2
+    return width + (character.charCodeAt(0) > 127 ? 7.2 : 5.7)
+  }, 0)
+}
+
+export function wrapBranchLabel(value: string) {
+  const parts = value.replace(/\s+(\([^()]+\))$/, "\n$1").split("\n")
+  const lines: string[] = []
+
+  for (const part of parts) {
+    const words = part.trim().split(/\s+/).filter(Boolean)
+    let line = ""
+
+    for (const word of words) {
+      const nextLine = line ? `${line} ${word}` : word
+      if (line && estimatedTextWidth(nextLine) > LABEL_MAX_LINE_WIDTH) {
+        lines.push(line)
+        line = word
+      } else {
+        line = nextLine
+      }
+    }
+
+    if (line) lines.push(line)
+  }
+
+  return lines.length ? lines : [value]
+}
+
+function overlapArea(left: LabelBox, right: LabelBox, padding = 0) {
+  const overlapWidth = Math.max(
+    0,
+    Math.min(left.x + left.width + padding, right.x + right.width + padding) -
+      Math.max(left.x - padding, right.x - padding)
+  )
+  const overlapHeight = Math.max(
+    0,
+    Math.min(left.y + left.height + padding, right.y + right.height + padding) -
+      Math.max(left.y - padding, right.y - padding)
+  )
+  return overlapWidth * overlapHeight
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+export function buildBranchLabelLayout(
+  points: BranchLabelPoint[],
+  bounds: LabelBounds
+): BranchLabelLayout[] {
+  const prepared = points.map((point) => {
+    const lines = wrapBranchLabel(point.name)
+    const width = Math.min(
+      bounds.right - bounds.left,
+      Math.max(46, ...lines.map(estimatedTextWidth)) + 12
+    )
+    const height = lines.length * LABEL_LINE_HEIGHT + 8
+    const crowding = points.reduce((score, other) => {
+      if (other.entityId === point.entityId) return score
+      return score + 1 / Math.max(Math.hypot(point.x - other.x, point.y - other.y), 8)
+    }, 0)
+
+    return { ...point, lines, width, height, crowding }
+  })
+
+  const ordered = [...prepared].sort(
+    (left, right) =>
+      right.crowding - left.crowding ||
+      right.width - left.width ||
+      left.entityId - right.entityId
+  )
+  const placed: BranchLabelLayout[] = []
+
+  for (const point of ordered) {
+    const nearGap = 14
+    const farGap = 28
+    const rawCandidates = [
+      { x: point.x - point.width / 2, y: point.y - nearGap - point.height },
+      { x: point.x - point.width / 2, y: point.y + nearGap },
+      { x: point.x + nearGap, y: point.y - point.height / 2 },
+      { x: point.x - nearGap - point.width, y: point.y - point.height / 2 },
+      { x: point.x + nearGap, y: point.y - nearGap - point.height },
+      { x: point.x - nearGap - point.width, y: point.y - nearGap - point.height },
+      { x: point.x + nearGap, y: point.y + nearGap },
+      { x: point.x - nearGap - point.width, y: point.y + nearGap },
+      { x: point.x - point.width / 2, y: point.y - farGap - point.height },
+      { x: point.x - point.width / 2, y: point.y + farGap },
+    ]
+
+    // Dense clusters can exhaust the natural positions around a point. A compact
+    // fallback grid lets the label move to the nearest genuinely clear lane while
+    // the leader line preserves its relationship to the bubble.
+    for (
+      let candidateY = bounds.top;
+      candidateY <= bounds.bottom - point.height;
+      candidateY += 16
+    ) {
+      for (
+        let candidateX = bounds.left;
+        candidateX <= bounds.right - point.width;
+        candidateX += 16
+      ) {
+        rawCandidates.push({ x: candidateX, y: candidateY })
+      }
+    }
+
+    const candidates = rawCandidates.map((candidate, index) => {
+      const box = {
+        x: clamp(candidate.x, bounds.left, bounds.right - point.width),
+        y: clamp(candidate.y, bounds.top, bounds.bottom - point.height),
+        width: point.width,
+        height: point.height,
+      }
+      const labelOverlap = placed.reduce(
+        (total, label) => total + overlapArea(box, label, 3),
+        0
+      )
+      const pointOverlap = points.reduce(
+        (total, other) =>
+          total +
+          overlapArea(
+            box,
+            { x: other.x - 12, y: other.y - 12, width: 24, height: 24 },
+            2
+          ),
+        0
+      )
+      const anchorX = clamp(point.x, box.x, box.x + box.width)
+      const anchorY = clamp(point.y, box.y, box.y + box.height)
+      const leaderLength = Math.hypot(point.x - anchorX, point.y - anchorY)
+
+      return {
+        box,
+        anchorX,
+        anchorY,
+        score:
+          labelOverlap * 1_000_000 +
+          pointOverlap * 100_000 +
+          leaderLength +
+          index * 0.01,
+      }
+    })
+    const best = candidates.reduce((current, candidate) =>
+      candidate.score < current.score ? candidate : current
+    )
+
+    placed.push({
+      entityId: point.entityId,
+      lines: point.lines,
+      x: best.box.x,
+      y: best.box.y,
+      width: best.box.width,
+      height: best.box.height,
+      anchorX: best.anchorX,
+      anchorY: best.anchorY,
+    })
+  }
+
+  const order = new Map(points.map((point, index) => [point.entityId, index]))
+  return placed.sort(
+    (left, right) =>
+      (order.get(left.entityId) ?? 0) - (order.get(right.entityId) ?? 0)
+  )
+}
+
 function cross(origin: PlotPoint, a: PlotPoint, b: PlotPoint) {
   return (
     (a.x - origin.x) * (b.y - origin.y) -

@@ -10,72 +10,87 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { useToast } from "@/components/ui/toast"
 import { validateEmail } from "@/lib/auth-validation"
+import { getAuthErrorMessage } from "@/lib/auth-errors"
+
+type PendingAction = "login" | "signup" | "reset" | null
+type AuthMessage = { kind: "error" | "success"; text: string }
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null)
+  const [message, setMessage] = useState<AuthMessage | null>(null)
   const router = useRouter()
   const supabase = createClient()
   const { toast } = useToast()
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
-    setError(null)
+    setMessage(null)
 
     if (!validateEmail(email)) {
-      setError("Please enter a valid email address")
+      setMessage({ kind: "error", text: "Please enter a valid email address" })
       return
     }
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters")
+      setMessage({ kind: "error", text: "Password must be at least 6 characters" })
       return
     }
 
-    setLoading(true)
+    setPendingAction("login")
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
 
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
+      if (error) {
+        setMessage({ kind: "error", text: getAuthErrorMessage(error) })
+        return
+      }
+
+      router.push("/dashboard")
+    } catch (error) {
+      setMessage({ kind: "error", text: getAuthErrorMessage(error) })
+    } finally {
+      setPendingAction(null)
     }
-
-    router.push("/dashboard")
   }
 
   async function handleSignUp(e: React.FormEvent) {
     e.preventDefault()
-    setError(null)
+    setMessage(null)
 
     if (!validateEmail(email)) {
-      setError("Please enter a valid email address")
+      setMessage({ kind: "error", text: "Please enter a valid email address" })
       return
     }
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters")
+      setMessage({ kind: "error", text: "Password must be at least 6 characters" })
       return
     }
 
-    setLoading(true)
+    setPendingAction("signup")
 
-    const { error } = await supabase.auth.signUp({ email, password })
+    try {
+      const { error } = await supabase.auth.signUp({ email, password })
 
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
+      if (error) {
+        setMessage({ kind: "error", text: getAuthErrorMessage(error) })
+        return
+      }
+
+      setMessage({ kind: "success", text: "Check your email for a confirmation link." })
+    } catch (error) {
+      setMessage({ kind: "error", text: getAuthErrorMessage(error) })
+    } finally {
+      setPendingAction(null)
     }
-
-    setError("Check your email for a confirmation link.")
-    setLoading(false)
   }
 
   async function handleForgotPassword() {
+    setMessage(null)
+
     if (!email) {
       toast({
         title: "Email required",
@@ -94,24 +109,39 @@ export default function LoginPage() {
       return
     }
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-    })
+    setPendingAction("reset")
 
-    if (error) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       })
-    } else {
+
+      if (error) {
+        toast({
+          title: "Password reset unavailable",
+          description: getAuthErrorMessage(error),
+          variant: "destructive",
+        })
+        return
+      }
+
       toast({
         title: "Password reset email sent",
         description: "Check your inbox for reset instructions",
         variant: "success",
       })
+    } catch (error) {
+      toast({
+        title: "Password reset unavailable",
+        description: getAuthErrorMessage(error),
+        variant: "destructive",
+      })
+    } finally {
+      setPendingAction(null)
     }
   }
+
+  const isPending = pendingAction !== null
 
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
@@ -128,12 +158,11 @@ export default function LoginPage() {
           <CardDescription>Sign in to access the dashboard</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4" aria-busy={isPending}>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
-                name="email"
                 type="email"
                 placeholder="you@example.com"
                 value={email}
@@ -141,13 +170,13 @@ export default function LoginPage() {
                 autoFocus
                 autoComplete="email"
                 required
+                disabled={isPending}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
-                name="password"
                 type="password"
                 placeholder="Your password"
                 value={password}
@@ -155,31 +184,32 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 minLength={6}
                 required
+                disabled={isPending}
               />
             </div>
 
-            {error && (
+            {message && (
               <p
-                role={error.includes("Check your email") ? "status" : "alert"}
+                role={message.kind === "success" ? "status" : "alert"}
                 aria-live="polite"
-                className={`text-sm ${error.includes("Check your email") ? "text-sentiment-positive-foreground" : "text-destructive"}`}
+                className={`text-sm ${message.kind === "success" ? "text-sentiment-positive-foreground" : "text-destructive"}`}
               >
-                {error}
+                {message.text}
               </p>
             )}
 
             <div className="flex gap-2">
-              <Button type="submit" className="flex-1" disabled={loading}>
-                {loading ? "Signing in..." : "Sign In"}
+              <Button type="submit" className="flex-1" disabled={isPending}>
+                {pendingAction === "login" ? "Signing in..." : "Sign In"}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 className="flex-1"
                 onClick={handleSignUp}
-                disabled={loading}
+                disabled={isPending}
               >
-                Sign Up
+                {pendingAction === "signup" ? "Creating account..." : "Sign Up"}
               </Button>
             </div>
 
@@ -188,8 +218,9 @@ export default function LoginPage() {
               variant="ghost"
               className="w-full text-sm text-muted-foreground hover:text-primary"
               onClick={handleForgotPassword}
+              disabled={isPending}
             >
-              Forgot password?
+              {pendingAction === "reset" ? "Sending reset link..." : "Forgot password?"}
             </Button>
           </form>
         </CardContent>

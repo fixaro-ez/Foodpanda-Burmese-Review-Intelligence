@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { detectScrapeUrl, splitSseBuffer } from "./scrape-helpers.ts"
+import {
+  detectScrapeUrl,
+  scrapePipelineLabel,
+  splitSseBuffer,
+} from "./scrape-helpers.ts"
 
 test("accepts only canonical Foodpanda restaurant targets", () => {
   assert.deepEqual(
@@ -28,4 +32,32 @@ test("SSE parser retains fragmented events and handles CRLF", () => {
   const second = splitSseBuffer(`${first.remainder}us":"completed"}\n\n`)
   assert.deepEqual(second.data, ['{"status":"completed"}'])
   assert.equal(second.remainder, "")
+})
+
+test("pipeline labels identify the stage that actually failed", () => {
+  assert.equal(
+    scrapePipelineLabel({
+      status: "failed",
+      stats: { phase: "loading_models_and_absa" },
+    }),
+    "Analysis failed"
+  )
+  assert.equal(
+    scrapePipelineLabel({
+      status: "failed",
+      stats: { phase: "exporting_to_postgres" },
+    }),
+    "Publish failed"
+  )
+  assert.equal(
+    scrapePipelineLabel({
+      status: "completed",
+      stats: { etl_status: "completed" },
+    }),
+    "Published"
+  )
+  assert.equal(
+    scrapePipelineLabel({ status: "failed", stats: { phase: "etl" } }),
+    "Pipeline failed"
+  )
 })

@@ -22,10 +22,13 @@ class Settings(BaseSettings):
 
     GOOGLE_API_KEY: str = ""
     GOOGLE_MODEL: str = "gemini-3.5-flash-lite"
-    # Gemini rejects manually configured deadlines below 10 seconds.
-    # This is only a failure ceiling; successful responses return immediately.
-    GOOGLE_TIMEOUT_SECONDS: float = 10.0
-    GOOGLE_RETRY_ATTEMPTS: int = 1
+    GOOGLE_FALLBACK_MODELS: str = "gemini-3.1-flash-lite"
+    GOOGLE_PROXY_URL: str = ""
+    # Complex SQL plans regularly take longer than ten seconds. This remains a
+    # failure ceiling; successful responses return immediately.
+    GOOGLE_TIMEOUT_SECONDS: float = 30.0
+    GOOGLE_RETRY_ATTEMPTS: int = 2
+    GOOGLE_MAX_OUTPUT_TOKENS: int = 1024
     CHAT_QUERY_CACHE_SECONDS: float = 15.0
     CHAT_PLAN_CACHE_SECONDS: float = 300.0
     CHAT_TEMPLATE_FALLBACK: bool = False
@@ -47,6 +50,17 @@ class Settings(BaseSettings):
             f"postgresql://{self.PG_USER}:{self.PG_PASSWORD}"
             f"@{self.PG_HOST}:{self.PG_PORT}/{self.PG_DBNAME}"
         )
+
+    @property
+    def google_models(self) -> list[str]:
+        """Primary planner model followed by unique fallback model IDs."""
+        values = [self.GOOGLE_MODEL, *self.GOOGLE_FALLBACK_MODELS.split(",")]
+        models: list[str] = []
+        for value in values:
+            model = value.strip()
+            if model and model not in models:
+                models.append(model)
+        return models or ["gemini-3.5-flash-lite"]
 
     model_config = {"env_file": str(_ENV_FILE), "extra": "ignore"}
 
