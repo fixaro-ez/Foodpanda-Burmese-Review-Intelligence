@@ -44,6 +44,16 @@ skills-lock.json
 .opencode/
 .agents/
 
+# Local Codex document-generation workspaces
+/.codex-docx-work/
+/.codex-docx-template-work/
+/.codex-page-number-fix/
+
+# One-off document editing artifacts
+/convert_questions_to_tables.py
+/fix_question_table_duplicates.py
+/group_roles_and_teacher_questions.docx
+
 # MongoDB data
 mongo_data/
 
