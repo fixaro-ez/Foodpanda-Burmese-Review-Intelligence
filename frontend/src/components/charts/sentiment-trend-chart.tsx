@@ -40,6 +40,10 @@ function formatShare(count: number, total: number) {
   return total > 0 ? `${Math.round((count / total) * 100)}%` : "0%"
 }
 
+function formatReviewCount(count: number) {
+  return `${count.toLocaleString()} ${count === 1 ? "review" : "reviews"}`
+}
+
 function SentimentTooltip({
   active,
   payload,
@@ -74,7 +78,7 @@ function SentimentTooltip({
               {label}
             </span>
             <span className="font-medium tabular-nums text-popover-foreground">
-              {count.toLocaleString()} · {formatShare(count, point.totalReviews)}
+              {formatReviewCount(count)} ({formatShare(count, point.totalReviews)})
             </span>
           </div>
         ))}

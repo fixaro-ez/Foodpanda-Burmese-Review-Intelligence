@@ -42,6 +42,10 @@ function formatPercent(value: number) {
   return `${Math.round(value)}%`
 }
 
+function formatReviewCount(count: number) {
+  return `${count.toLocaleString()} ${count === 1 ? "review" : "reviews"}`
+}
+
 function AspectTooltip({
   active,
   payload,
@@ -59,10 +63,10 @@ function AspectTooltip({
   ] as const
 
   return (
-    <div className="min-w-52 rounded-lg border border-border bg-popover p-3 text-sm shadow-xl">
+    <div className="min-w-60 rounded-lg border border-border bg-popover p-3 text-sm shadow-xl">
       <p className="font-medium text-popover-foreground">{row.displayName}</p>
       <p className="mb-2 text-xs text-muted-foreground">
-        {row.total.toLocaleString()} reviews
+        {formatReviewCount(row.total)}
       </p>
       <div className="space-y-1.5">
         {values.map(([label, count, share, color]) => (
@@ -76,7 +80,7 @@ function AspectTooltip({
               {label}
             </span>
             <span className="font-medium tabular-nums text-popover-foreground">
-              {count.toLocaleString()} · {formatPercent(share)}
+              {formatReviewCount(count)} ({formatPercent(share)})
             </span>
           </div>
         ))}
@@ -260,7 +264,7 @@ export function AspectBarChart({
                 fontSize={11}
                 formatter={(value) =>
                   typeof value === "number"
-                    ? `${value.toLocaleString()} reviews`
+                    ? formatReviewCount(value)
                     : value
                 }
               />

@@ -1,0 +1,2917 @@
+{
+  "paragraph_count": 131,
+  "table_count": 7,
+  "inline_shape_count": 6,
+  "sections": [
+    {
+      "page_width": 7560310,
+      "page_height": 10692130,
+      "top_margin": 882015,
+      "bottom_margin": 899795,
+      "left_margin": 899795,
+      "right_margin": 899795
+    }
+  ],
+  "image_relationships": {
+    "rId8": "media/image2.png",
+    "rId7": "media/image1.png",
+    "rId12": "media/image6.png",
+    "rId11": "media/image5.png",
+    "rId10": "media/image4.png",
+    "rId9": "media/image3.png"
+  },
+  "fields": [
+    {
+      "index": 16,
+      "text": "Project Member List\t2",
+      "instructions": [
+        " TOC \\o \"1-3\" \\h \\z \\u ",
+        " PAGEREF _Toc240107338 \\h "
+      ]
+    },
+    {
+      "index": 17,
+      "text": "Abstract\t3",
+      "instructions": [
+        " PAGEREF _Toc240107339 \\h "
+      ]
+    },
+    {
+      "index": 18,
+      "text": "1 Introduction\t5",
+      "instructions": [
+        " PAGEREF _Toc240107340 \\h "
+      ]
+    },
+    {
+      "index": 19,
+      "text": "2 Theory Background\t5",
+      "instructions": [
+        " PAGEREF _Toc240107341 \\h "
+      ]
+    },
+    {
+      "index": 20,
+      "text": "2.1 Analytical Measures\t5",
+      "instructions": [
+        " PAGEREF _Toc240107342 \\h "
+      ]
+    },
+    {
+      "index": 21,
+      "text": "2.2 Association Rules\t6",
+      "instructions": [
+        " PAGEREF _Toc240107343 \\h "
+      ]
+    },
+    {
+      "index": 22,
+      "text": "2.3 Entity Clustering\t6",
+      "instructions": [
+        " PAGEREF _Toc240107344 \\h "
+      ]
+    },
+    {
+      "index": 23,
+      "text": "3 Analysis Methods\t7",
+      "instructions": [
+        " PAGEREF _Toc240107345 \\h "
+      ]
+    },
+    {
+      "index": 24,
+      "text": "3.1 Dataset Population and Scope\t7",
+      "instructions": [
+        " PAGEREF _Toc240107346 \\h "
+      ]
+    },
+    {
+      "index": 25,
+      "text": "3.2 Descriptive Analysis Procedure\t7",
+      "instructions": [
+        " PAGEREF _Toc240107347 \\h "
+      ]
+    },
+    {
+      "index": 26,
+      "text": "3.3 Classification Procedure\t8",
+      "instructions": [
+        " PAGEREF _Toc240107348 \\h "
+      ]
+    },
+    {
+      "index": 27,
+      "text": "3.4 Data Quality and Decision Rules\t8",
+      "instructions": [
+        " PAGEREF _Toc240107349 \\h "
+      ]
+    },
+    {
+      "index": 28,
+      "text": "4 Dataset\t9",
+      "instructions": [
+        " PAGEREF _Toc240107350 \\h "
+      ]
+    },
+    {
+      "index": 29,
+      "text": "4.1 Attribute Domains\t10",
+      "instructions": [
+        " PAGEREF _Toc240107351 \\h "
+      ]
+    },
+    {
+      "index": 30,
+      "text": "4.2 Dataset Scope\t10",
+      "instructions": [
+        " PAGEREF _Toc240107352 \\h "
+      ]
+    },
+    {
+      "index": 31,
+      "text": "5 Data Preprocessing\t12",
+      "instructions": [
+        " PAGEREF _Toc240107353 \\h "
+      ]
+    },
+    {
+      "index": 32,
+      "text": "6 Results\t12",
+      "instructions": [
+        " PAGEREF _Toc240107354 \\h "
+      ]
+    },
+    {
+      "index": 33,
+      "text": "6.1 Rating Distribution\t13",
+      "instructions": [
+        " PAGEREF _Toc240107355 \\h "
+      ]
+    },
+    {
+      "index": 34,
+      "text": "6.2 Aspect Sentiment Distribution\t14",
+      "instructions": [
+        " PAGEREF _Toc240107356 \\h "
+      ]
+    },
+    {
+      "index": 35,
+      "text": "7 Discussion\t15",
+      "instructions": [
+        " PAGEREF _Toc240107357 \\h "
+      ]
+    },
+    {
+      "index": 36,
+      "text": "8 Conclusion\t15",
+      "instructions": [
+        " PAGEREF _Toc240107358 \\h "
+      ]
+    },
+    {
+      "index": 37,
+      "text": "References\t16",
+      "instructions": [
+        " PAGEREF _Toc240107359 \\h "
+      ]
+    },
+    {
+      "index": 38,
+      "text": "Appendix A Recommended Further Analysis\t16",
+      "instructions": [
+        " PAGEREF _Toc240107360 \\h "
+      ]
+    }
+  ],
+  "paragraphs": [
+    {
+      "index": 0,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "University of Information Technology",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "University of Information Technology",
+          "bold": true,
+          "italic": null,
+          "size_pt": 18.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "2025-2026 Academic Year",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "2025-2026 Academic Year",
+          "bold": true,
+          "italic": null,
+          "size_pt": 14.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "CST-8316 Data Analysis and Management",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "CST-8316 Data Analysis and Management",
+          "bold": true,
+          "italic": null,
+          "size_pt": 16.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "style": "Title",
+      "alignment": "None",
+      "text": "Dataset Analysis Report",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Dataset Analysis Report",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "Foodpanda Review Dataset Analysis",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Foodpanda Review Dataset Analysis",
+          "bold": true,
+          "italic": null,
+          "size_pt": 16.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "Dataset source: Foodpanda Myanmar restaurant reviews",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Dataset source: Foodpanda Myanmar restaurant reviews",
+          "bold": null,
+          "italic": null,
+          "size_pt": 11.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "Analysis date: 11 September 2026",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Analysis date: 11 September 2026",
+          "bold": null,
+          "italic": null,
+          "size_pt": 11.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "Project Member List",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Project Member List",
+          "bold": null,
+          "italic": null,
+          "size_pt": 16.0,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 10,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "Member details were not supplied with the report request and should be completed before submission.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Member details were not supplied with the report request and should be completed before submission.",
+          "bold": null,
+          "italic": true,
+          "size_pt": 10.0,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "Abstract",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Abstract",
+          "bold": null,
+          "italic": null,
+          "size_pt": 16.0,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "A dataset of Foodpanda Myanmar restaurant reviews is analyzed after collection by web scraping and storage in MongoDB. The dataset contains 1,266 raw reviews from 15 restaurant branches, with 1,266 cleaned records and 1,257 records processed by Aspect-Based Sentiment Analysis. Burmese is the dominant detected language, accounting for 925 cleaned reviews, followed by 288 English and 44 mixed-language reviews. Cleaning accepts 1,257 records and filters nine. The processed set contains 1,248 aspect observations across product quality, fulfillment and speed, price and value, staff and service, and variety and availability. Product quality has the largest observation count and a positive majority, while variety and availability has the strongest negative imbalance. The dataset has no duplicate non-empty review identifiers. The analysis concludes that the scraped data has strong identity integrity and high preprocessing coverage, but rating completeness is limited and model accuracy cannot be established without manually labeled ground truth.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "A dataset of Foodpanda Myanmar restaurant reviews is analyzed after collection by web scraping and storage in MongoDB. The dataset contains 1,266 raw reviews from 15 restaurant branches, with 1,266 cleaned records and 1,257 records processed by Aspect-Based Sentiment Analysis. Burmese is the dominant detected language, accounting for 925 cleaned reviews, followed by 288 English and 44 mixed-language reviews. Cleaning accepts 1,257 records and filters nine. The processed set contains 1,248 aspect observation",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "s across product quality, fulfillment and speed, price and value, staff and service, and variety and availability. Product quality has the largest observation count and a positive majority, while variety and availability has the strongest negative imbalance. The dataset has no duplicate non-empty review identifiers. The analysis concludes that the scraped data has strong identity integrity and high preprocessing coverage, but rating completeness is limited and model accuracy cannot be established without ma",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "nually labeled ground truth.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "style": "TOC Heading1",
+      "alignment": "None",
+      "text": "Table of Contents",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table of Contents",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "Project Member List\t2",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "Abstract\t3",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 18,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "1 Introduction\t5",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 19,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "2 Theory Background\t5",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 20,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "2.1 Analytical Measures\t5",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 21,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "2.2 Association Rules\t6",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 22,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "2.3 Entity Clustering\t6",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 23,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "3 Analysis Methods\t7",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 24,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "3.1 Dataset Population and Scope\t7",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 25,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "3.2 Descriptive Analysis Procedure\t7",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 26,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "3.3 Classification Procedure\t8",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 27,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "3.4 Data Quality and Decision Rules\t8",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 28,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "4 Dataset\t9",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 29,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "4.1 Attribute Domains\t10",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 30,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "4.2 Dataset Scope\t10",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 31,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "5 Data Preprocessing\t12",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 32,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "6 Results\t12",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 33,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "6.1 Rating Distribution\t13",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 34,
+      "style": "toc 2",
+      "alignment": "None",
+      "text": "6.2 Aspect Sentiment Distribution\t14",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 35,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "7 Discussion\t15",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 36,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "8 Conclusion\t15",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 37,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "References\t16",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 38,
+      "style": "toc 1",
+      "alignment": "None",
+      "text": "Appendix A Recommended Further Analysis\t16",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 39,
+      "style": "Normal",
+      "alignment": "LEFT (0)",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 41,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "1 Introduction",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "1 Introduction",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Online food-delivery reviews contain operational evidence about product quality, delivery execution, price, service, and availability. For Myanmar restaurants, that evidence is difficult to aggregate because reviews may contain Burmese Unicode, legacy Zawgyi encoding, English, mixed script, informal spelling, emoji, and short low-information messages. The analyzed dataset addresses this problem by organizing Foodpanda reviews into cleaned text and aspect-level sentiment observations [1].",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Online food-delivery reviews contain operational evidence about product quality, delivery execution, price, service, and availability. For Myanmar restaurants, that evidence is difficult to aggregate because reviews may contain Burmese Unicode, legacy Zawgyi encoding, English, mixed script, informal spelling, emoji, and short low-information messages. The analyzed dataset addresses this problem by organizing Foodpanda reviews into cleaned text and aspect-level sentiment observations [1].",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The purpose of this report is to analyze the collected Foodpanda review dataset, its composition, quality, preprocessing outcomes, and aspect-level sentiment patterns. The stored MongoDB collections are queried directly using read-only aggregation. Source code is consulted only where necessary to interpret fields and transformations; the subject remains the dataset rather than the software project.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The purpose of this report is to analyze the collected Foodpanda review dataset, its composition, quality, preprocessing outcomes, and aspect-level sentiment patterns. The stored MongoDB collections are queried directly using read-only aggregation. Source code is consulted only where necessary to interpret fields and transformations; the subject remains the dataset rather than the software project.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The report first introduces the analytical theory, then describes the dataset analysis methods. The dataset and its attributes are documented next, followed by preprocessing, results, discussion, and conclusions.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The report first introduces the analytical theory, then describes the dataset analysis methods. The dataset and its attributes are documented next, followed by preprocessing, results, discussion, and conclusions.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "2 Theory Background",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "2 Theory Background",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Aspect-Based Sentiment Analysis separates what a review discusses from the attitude expressed toward each topic. This is more useful than one label for an entire restaurant review because a single message may praise food quality while criticizing delivery speed. The implementation uses XLM-RoBERTa, a multilingual transformer representation designed for cross-lingual transfer [2]. Two inference stages are applied: multi-label aspect detection followed by sentiment classification for each detected review-aspect pair.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Aspect-Based Sentiment Analysis separates what a review discusses from the attitude expressed toward each topic. This is more useful than one label for an entire restaurant review because a single message may praise food quality while criticizing delivery speed. The implementation uses XLM-RoBERTa, a multilingual transformer representation designed for cross-lingual transfer [2]. Two inference stages are applied: multi-label aspect detection followed by sentiment classification for each detected review-aspe",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "ct pair.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "2.1 Analytical Measures",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "2.1 Analytical Measures",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The central unit for analysis is a distinct review, identified by feedback_id. A processed review may generate several aspect observations. Review count is therefore separated from observation count. For one aspect, net sentiment is defined as the number of positive observations minus negative observations, divided by all classified observations for that aspect. Neutral observations remain in the denominator. The measure ranges from -1 to +1.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The central unit for analysis is a distinct review, identified by feedback_id. A processed review may generate several aspect observations. Review count is therefore separated from observation count. For one aspect, net sentiment is defined as the number of positive observations minus negative observations, divided by all classified observations for that aspect. Neutral observations remain in the denominator. The measure ranges from -1 to +1.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 49,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Evidence thresholds are required before comparative statements are made. Branch conclusions require at least 10 distinct reviews, brand conclusions require at least 30, and an aspect gap requires at least five observations in both comparison cells. A claimed advantage additionally requires an absolute net-sentiment difference of at least 0.10 [1].",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Evidence thresholds are required before comparative statements are made. Branch conclusions require at least 10 distinct reviews, brand conclusions require at least 30, and an aspect gap requires at least five observations in both comparison cells. A claimed advantage additionally requires an absolute net-sentiment difference of at least 0.10 [1].",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 50,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Figure 1 collects the principal equations used in this analysis. In the net-sentiment equation, P, N, and U denote positive, negative, and neutral observations for aspect a. In association analysis, n denotes a count and N denotes the number of review transactions. For clustering, x is an entity metric, C is a cluster, and the centroid is represented by the Greek letter mu.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 1 collects the principal equations used in this analysis. In the net-sentiment equation, P, N, and U denote positive, negative, and neutral observations for aspect a. In association analysis, n denotes a count and N denotes the number of review transactions. For clustering, x is an entity metric, C is a cluster, and the centroid is represented by the Greek letter mu.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 1: Equations used for sentiment, association-rule, normalization, and clustering analysis.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 1: Equations used for sentiment, association-rule, normalization, and clustering analysis.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 52,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "2.2 Association Rules",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "2.2 Association Rules",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 53,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Association analysis describes aspect co-occurrence within reviews. For a rule A to B, support is the share of reviews containing both A and B, confidence is the share of reviews containing A that also contain B, and lift compares that confidence with the overall prevalence of B. Lift above 1 indicates positive co-occurrence relative to independence. These measures follow the association-rule framework introduced by Agrawal and Srikant [3].",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Association analysis describes aspect co-occurrence within reviews. For a rule A to B, support is the share of reviews containing both A and B, confidence is the share of reviews containing A that also contain B, and lift compares that confidence with the overall prevalence of B. Lift above 1 indicates positive co-occurrence relative to independence. These measures follow the association-rule framework introduced by Agrawal and Srikant [3].",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Each review is treated as one transaction containing its distinct detected aspects. Ordered aspect pairs are counted in both directions because the confidence of A to B may differ from B to A. Standard rules use minimum support 0.05 and minimum confidence 0.20. Complaint-bundle rules include only Negative observations and use lower thresholds of 0.02 support and 0.10 confidence so that less frequent but operationally important complaint combinations remain visible. At least 10 transactions are required for a sufficient-data indication. The thresholds filter exploratory output; they do not prove causality or statistical significance.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Each review is treated as one transaction containing its distinct detected aspects. Ordered aspect pairs are counted in both directions because the confidence of A to B may differ from B to A. Standard rules use minimum support 0.05 and minimum confidence 0.20. Complaint-bundle rules include only Negative observations and use lower thresholds of 0.02 support and 0.10 confidence so that less frequent but operationally important complaint combinations remain visible. At least 10 transactions are required for ",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "a sufficient-data indication. The thresholds filter exploratory output; they do not prove causality or statistical significance.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 55,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "2.3 Entity Clustering",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "2.3 Entity Clustering",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Clustering groups branches with similar numeric profiles without requiring target labels. The service implements deterministic k-means and hierarchical clustering over selected analytical axes. K-means assigns observations to nearby centroids and iteratively updates those centroids, following the general method described by MacQueen [4]. Clusters are descriptive segments, not causal explanations.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Clustering groups branches with similar numeric profiles without requiring target labels. The service implements deterministic k-means and hierarchical clustering over selected analytical axes. K-means assigns observations to nearby centroids and iteratively updates those centroids, following the general method described by MacQueen [4]. Clusters are descriptive segments, not causal explanations.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 57,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The default cluster analysis uses positive ratio and negative ratio as the two axes and requests three clusters. Alternative axes are average model confidence and distinct review volume. Each axis is min-max normalized to the interval from 0 to 1 before Euclidean distances are calculated, preventing a large-scale variable such as review volume from dominating a ratio. K-means is used for a compact repeatable partition; hierarchical clustering is retained as an alternative for examining nested similarity. The requested cluster count is restricted to 2 through 6, and analysis requires at least the larger of three entities or the requested cluster count.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The default cluster analysis uses positive ratio and negative ratio as the two axes and requests three clusters. Alternative axes are average model confidence and distinct review volume. Each ",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "axis is min-max normalized to the interval from 0 to 1 before Euclidean distances are calculated, preventing a large-scale variable such as review volume from dominating a ratio. K-means is used for a compact repeatable partition; hierarchical clustering is retained as an alternative for examining nested similarity. The requested cluster count is restricted to 2 through 6, and analysis requires at least the larger of three entities or the requested cluster count.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 58,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "3 Analysis Methods",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "3 Analysis Methods",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 59,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "A read-only descriptive analysis is performed on the MongoDB collections created by Foodpanda web scraping and subsequent processing. Counts, branch coverage, review identifiers, rating availability, review dates, detected languages, cleaning outcomes, text lengths, aspect counts, and sentiment labels are aggregated. Field definitions and transformation rules are checked against the processing code so that each statistic is interpreted according to its stored meaning.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "A read-only descriptive analysis is performed on the MongoDB collections created by Foodpanda web scraping and subsequent processing. Counts, branch coverage, review identifiers, rating availability, review dates, detected languages, cleaning outcomes, text lengths, aspect counts, and sentiment labels are aggregated. Field definitions and transformation rules are checked against the processing code so that each statistic is interpreted according to its stored meaning.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 60,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Figure 2 shows the analytical workflow from the Foodpanda source through the three MongoDB review stages, relational fact representation, and final analytical outputs. Separate persisted stages are used so that raw evidence remains available, cleaning can be repeated independently, model results can be versioned, and downstream calculations operate on a consistent long-format dataset.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 2 shows the analytical workflow from the Foodpanda source through the three MongoDB review stages, relational fact representation, and final analytical outputs. Separate persisted stages are used so that raw evidence remains available, cleaning can be repeated independently, model results can be versioned, and downstream calculations operate on a consistent long-format dataset.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "",
+      "drawings": 1,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [
+        "rId7"
+      ],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 1
+        }
+      ]
+    },
+    {
+      "index": 62,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 2: Workflow of the Foodpanda review dataset from scraping to analysis.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 2: Workflow of the Foodpanda review dataset from scraping to analysis.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 63,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "3.1 Dataset Population and Scope",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "3.1 Dataset Population and Scope",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 64,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The analytical population consists of 1,266 records in feedbacks. The cleaned_feedbacks collection contains the same number of records, while absa_processed_feedbacks contains 1,257 records. Backup and legacy collections are excluded to prevent double counting. Restaurant metadata in contents is used only for context and is not counted as customer feedback.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The analytical population consists of 1,266 records in feedbacks. The cleaned_feedbacks collection contains the same number of records, while absa_processed_feedbacks contains 1,257 records. Backup and legacy collections are excluded to prevent double counting. Restaurant metadata in contents is used only for context and is not counted as customer feedback.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 65,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "3.2 Descriptive Analysis Procedure",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "3.2 Descriptive Analysis Procedure",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 66,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The profiling procedure uses aggregate distributions rather than reproducing individual review text. Completeness is assessed by comparing pipeline-stage counts and rating coverage. Uniqueness is assessed with non-empty review identifiers. Temporal coverage is summarized by month. Text quality is summarized with language, cleaning status, and character-length percentiles. Aspect sentiment is summarized as observation counts because one review may contain more than one aspect.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The profiling procedure uses aggregate distributions rather than reproducing individual review text. Completeness is assessed by comparing pipeline-stage counts and rating coverage. ",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "Uniqueness is assessed with non-empty review identifiers. Temporal coverage is summarized by month. Text quality is summarized with language, cleaning status, and character-length percentiles. Aspect sentiment is summarized as observation counts because one review may contain more than one aspect.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 67,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "3.3 Classification Procedure",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "3.3 Classification Procedure",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 68,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Aspect-Based Sentiment Analysis is applied in two stages because aspect occurrence is multi-label while sentiment is single-label for each detected aspect. For aspect j, the model logit z is converted to probability p by the sigmoid function p = 1 divided by 1 plus exp of negative z. Aspect j is retained when p is at least 0.50. The 0.50 rule represents the standard equal-cost decision boundary and allows several aspects to be selected for one review. It is configurable because a validated operating point may later justify a different precision-recall balance.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Aspect-Based Sentiment Analysis is applied in two stages because aspect occurrence is multi-label while sentiment is single-label for each detected aspect. For aspect j, the model logit z is converted to probability p by the sigmoid function p = 1 divided by 1 plus exp of negative z. Aspect j is retained when p is at least 0.50. The 0.50 rule represents the standard equal-cost decision boundary and allows several aspects to be selected for one review. It is configurable because a validated operating point m",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "ay later justify a different precision-recall balance.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 69,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "For every retained review-aspect pair, three sentiment logits are converted with softmax: the probability for class k equals exp of z sub k divided by the sum of exp of all three logits. The class with the largest probability becomes Positive, Negative, or Neutral, and its probability is stored as confidence. A two-stage design is suitable because a review may contain several operational topics whose sentiments differ.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "For every retained review-aspect pair, three sentiment logits are converted with softmax: the probability for class k equals exp of z sub k divided by the sum of exp of all three logits. The class with the largest probability becomes Positive, Negative, or Neutral, and its probability is stored as confidence. A two-stage design is suitable because a review may contain several operational topics whose sentiments differ.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 70,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "3.4 Data Quality and Decision Rules",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "3.4 Data Quality and Decision Rules",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 71,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Table 1 defines the rules used to include, transform, and interpret observations. Cleaning rules protect the model from empty or noisy input. Identity and deduplication rules prevent repeated reviews and branch-name changes from distorting counts. Evidence rules prevent small samples from receiving ranks or winner claims.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 1 defines the rules used to include, transform, and interpret observations. Cleaning rules protect the model from empty or noisy input. Identity and deduplication rules prevent repeated reviews and branch-name changes from distorting counts. Evidence rules prevent small samples from receiving ranks or winner claims.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 72,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 73,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Table 1: Dataset processing and analytical decision rules.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 1: Dataset processing and analytical decision rules.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 74,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "4 Dataset",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "4 Dataset",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 75,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The dataset treats one Foodpanda restaurant listing as one branch. Its stable key is the vendor code extracted from the canonical Foodpanda restaurant URL, while the display name may change. The analyzed data covers 15 branches and 1,266 distinct non-empty review identifiers, with no duplicate identifier rows detected.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The dataset treats one Foodpanda restaurant listing as one branch. Its stable key is the vendor code extracted from the canonical Foodpanda restaurant URL, while the display name may change. The analyzed data covers 15 branches and 1,266 distinct non-empty review identifiers, with no duplicate identifier rows detected.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 76,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Table 2 summarizes the four MongoDB collections that represent successive dataset states.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 2 summarizes the four MongoDB collections that represent successive dataset states.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 77,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 78,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Table 2: MongoDB review dataset stages.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 2: MongoDB review dataset stages.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 79,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Table 3 describes the analytical warehouse. The fact table uses long format: one row represents one review-aspect-sentiment observation. A review with no detected aspect is retained with a no_aspect sentinel so that coverage can be measured without falsely classifying the review.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 3 describes the analytical warehouse. The fact table uses long format: one row represents one review-aspect-sentiment observation. A review with no detected aspect is retained with a no_aspect sentinel so that coverage can be measured without falsely classifying the review.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 80,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 81,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Table 3: PostgreSQL analytical objects.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 3: PostgreSQL analytical objects.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 82,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "4.1 Attribute Domains",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "4.1 Attribute Domains",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 83,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The controlled aspect domain contains product_quality, fulfillment_and_speed, price_and_value, staff_and_service, and variety_and_availability. Sentiment labels are Positive, Negative, and Neutral. The schema additionally permits no_aspect with a null sentiment to preserve unclassified reviews. Confidence is constrained to the interval from 0 to 1, and collection size is constrained to 1 through 500 reviews per scrape.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The controlled aspect domain contains product_quality, fulfillment_and_speed, price_and_value, staff_and_service, and variety_and_availability. Sentiment labels are Positive, Negative, and Neutral. The schema additionally permits no_aspect with a null sentiment to preserve unclassified reviews. Confidence is constrained to the interval from 0 to 1, and collection size is constrained to 1 through 500 reviews per scrape.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 84,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "4.2 Dataset Scope",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "4.2 Dataset Scope",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 85,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Only Foodpanda restaurant reviews are accepted. The contents collection stores restaurant metadata rather than social posts or derived content. Additional ingestion sources, automatic brand matching, and location inference are outside the current product boundary. These constraints improve semantic consistency but limit external generalization.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Only Foodpanda restaurant reviews are accepted. The contents collection stores restaurant metadata rather than social posts or derived content. Additional ingestion sources, automatic brand matching, and location inference are outside the current product boundary. These constraints improve semantic consistency but limit external generalization.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 86,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Figure 3 shows the 12 largest branches by review count. KFC Sanpya contributes 216 reviews, followed by KFC South Okkala with 179 and KFC Tamwe with 178. The smallest branch in the complete dataset contains 15 reviews. The concentration means aggregate sentiment is influenced strongly by the largest KFC branches, so branch-stratified reporting is preferable to an unweighted overall score.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 3 shows the 12 largest branches by review count. KFC Sanpya contributes 216 reviews, followed by KFC South Okkala with 179 and KFC Tamwe with 178. The smallest branch in ",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "the complete dataset contains 15 reviews. The concentration means aggregate sentiment is influenced strongly by the largest KFC branches, so branch-stratified reporting is preferable to an unweighted overall score.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 87,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "",
+      "drawings": 1,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [
+        "rId8"
+      ],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 1
+        }
+      ]
+    },
+    {
+      "index": 88,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 3: Review counts for the 12 largest Foodpanda branches in the dataset.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 3: Review counts for the 12 largest Foodpanda branches in the dataset.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 89,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The dataset spans July 2025 through August 2026. Figure 4 shows increasing collection coverage during 2026, reaching 197 reviews in June and 199 in July. The August 2026 count is lower and may represent a partial collection month; it should not be interpreted as a decline without confirming the extraction cut-off date.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The dataset spans July 2025 through August 2026. Figure 4 shows increasing collection coverage during 2026, reaching 197 reviews in June and 199 in July. The August 2026 count is lower and may represent a partial collection month; it should not be interpreted as a decline without confirming the extraction cut-off date.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 90,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "",
+      "drawings": 1,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [
+        "rId9"
+      ],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 1
+        }
+      ]
+    },
+    {
+      "index": 91,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 4: Monthly distribution of dated Foodpanda reviews from July 2025 to August 2026.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 4: Monthly distribution of dated Foodpanda reviews from July 2025 to August 2026.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 92,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "5 Data Preprocessing",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "5 Data Preprocessing",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 93,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The preprocessing pipeline uses five ordered stages. First, Zawgyi text is detected and converted to Unicode where tooling is available, Unicode is normalized to NFC, and zero-width characters are removed. Second, URLs, mentions, hashtags, HTML, emoji, control characters, and excessive repeated characters are removed. Third, Burmese digits are translated, Latin text is lowercased, and whitespace is normalized. Fourth, character ratios assign Burmese, English, mixed, unknown, or empty language classes. Fifth, a quality gate requires at least three characters and alphabetic content.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The preprocessing pipeline uses five ordered stages. First, Zawgyi text is detected and converted to Unicode where tooling is available, Unicode is normalized to NFC, and zero-width characters are removed. Second, URLs, mentions, hashtags, HTML, emoji, control characters, and excessive repeated characters are removed. Third, Burmese digits are translated, Latin text is lowercased, and whitespace is normalized. Fourth, character ratios assign Burmese, English, mixed, unknown, or empty language classes. Fifth",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": ", a quality gate requires at least three characters and alphabetic content.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 94,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "A SHA-256 source fingerprint detects whether source fields have changed. The cleaning stage can therefore skip current outputs and reprocess stale ones. ABSA adds a processing fingerprint derived from the cleaned source, pipeline version, model identifiers, taxonomy, and threshold. This design supports repeatability across model or configuration changes.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "A SHA-256 source fingerprint detects whether source fields have changed. The cleaning stage can therefore skip current outputs and reprocess stale ones. ABSA adds a processing fingerprint derived from the cleaned source, pipeline version, model identifiers, taxonomy, and threshold. This design supports repeatability across model or configuration changes.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 95,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Aspect detection uses sigmoid scores because several aspects may occur in one review. Detected review-aspect pairs are passed to a three-class softmax sentiment model. Export then resolves the vendor code to a branch dimension and performs delete-then-insert replacement by review batch, making repeated exports converge to one state.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Aspect detection uses sigmoid scores because several aspects may occur in one review. Detected review-aspect pairs are passed to a three-class softmax sentiment model. Export then resolves the vendor code to a branch dimension and performs delete-then-insert replacement by review batch, making repeated exports converge to one state.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 96,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Figure 5 compares record counts at each transformation stage. All 1,266 raw reviews have corresponding cleaned records. Nine cleaned records are filtered, leaving 1,257 ABSA-processed records, equivalent to 99.3 percent of the raw collection.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 5 compares record counts at each transformation stage. All 1,266 raw reviews have corresponding cleaned records. Nine cleaned records are filtered, leaving 1,257 ABSA-processed records, equivalent to 99.3 percent of the raw collection.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 97,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "",
+      "drawings": 1,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [
+        "rId10"
+      ],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 1
+        }
+      ]
+    },
+    {
+      "index": 98,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 5: Record coverage across raw, cleaned, and ABSA-processed dataset stages.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 5: Record coverage across raw, cleaned, and ABSA-processed dataset stages.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 99,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "6 Results",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "6 Results",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 100,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The following results describe the stored Foodpanda review dataset as profiled on 11 September 2026. Table 4 summarizes coverage, completeness, language, text length, and ABSA output.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The following results describe the stored Foodpanda review dataset as profiled on 11 September 2026. Table 4 summarizes coverage, completeness, language, text length, and ABSA output.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 101,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 102,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Table 4: Dataset profile and preprocessing results.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table 4: Dataset profile and preprocessing results.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 103,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "6.1 Rating Distribution",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "6.1 Rating Distribution",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 104,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "A star rating is available for 550 of 1,266 reviews, corresponding to 43.4 percent completeness. Figure 6 shows a polarized distribution among available ratings: 247 reviews have five stars and 154 have one star, while two-, three-, and four-star reviews are less frequent. Because 716 reviews have no usable rating, sentiment validation should not treat the rating field as complete ground truth.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "A star rating is available for 550 of 1,266 reviews, corresponding to 43.4 percent completeness. Figure 6 shows a polarized distribution among available ratings: 247 reviews have five stars and 154 have one star, while two-, three-, and four-star reviews are less frequent. Because 716 reviews have no usable rating, sentiment validation should not treat the rating field as complete ground truth.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 105,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "",
+      "drawings": 1,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [
+        "rId11"
+      ],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 1
+        }
+      ]
+    },
+    {
+      "index": 106,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 6: Distribution of the 550 Foodpanda reviews with available star ratings.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 6: Distribution of the 550 Foodpanda reviews with available star ratings.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 107,
+      "style": "Heading 2",
+      "alignment": "None",
+      "text": "6.2 Aspect Sentiment Distribution",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "6.2 Aspect Sentiment Distribution",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 108,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The ABSA output contains 1,248 aspect observations. Product quality is the most frequent aspect with 448 observations, followed by fulfillment and speed with 432, variety and availability with 250, price and value with 70, and staff and service with 48. Figure 7 shows the sentiment composition of each aspect.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The ABSA output contains 1,248 aspect observations. Product quality is the most frequent aspect with 448 observations, followed by fulfillment and speed with 432, variety and availability with 250, price and value with 70, and staff and service with 48. Figure 7 shows the sentiment composition of each aspect.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 109,
+      "style": "Normal",
+      "alignment": "CENTER (1)",
+      "text": "",
+      "drawings": 1,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [
+        "rId12"
+      ],
+      "runs": [
+        {
+          "text": "",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 1
+        }
+      ]
+    },
+    {
+      "index": 110,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Figure 7: Positive, neutral, and negative observations for each detected aspect.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Figure 7: Positive, neutral, and negative observations for each detected aspect.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 111,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Product quality has 256 positive, 171 negative, and 21 neutral observations, giving a net sentiment of 0.190. Fulfillment and speed is slightly negative with 182 positive, 199 negative, and 51 neutral observations, giving -0.039. Variety and availability shows the clearest weakness: 45 positive, 167 negative, and 38 neutral observations produce -0.488. Price and value is also negative at -0.200, while staff and service is mildly positive at 0.146. These values describe model-classified observations and should not be interpreted as validated customer-opinion estimates until model performance is measured on labeled data.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Product quality has 256 positive, 171 negative, and 21 neutral observations, giving a net sentiment of 0.190. Fulfillment and speed is slightly negative with 182 positive, 199 negative, ",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        },
+        {
+          "text": "and 51 neutral observations, giving -0.039. Variety and availability shows the clearest weakness: 45 positive, 167 negative, and 38 neutral observations produce -0.488. Price and value is also negative at -0.200, while staff and service is mildly positive at 0.146. These values describe model-classified observations and should not be interpreted as validated customer-opinion estimates until model performance is measured on labeled data.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 112,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "7 Discussion",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "7 Discussion",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 113,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The dataset provides broad operational coverage through 15 branches and more than one thousand reviews, but its branch distribution is not balanced. The three largest KFC branches contribute 573 reviews, or 45.3 percent of the dataset. Overall sentiment summaries may therefore reflect those branches more strongly than smaller restaurants. Branch-level comparisons and weighted aggregation should be reported together.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The dataset provides broad operational coverage through 15 branches and more than one thousand reviews, but its branch distribution is not balanced. The three largest KFC branches contribute 573 reviews, or 45.3 percent of the dataset. Overall sentiment summaries may therefore reflect those branches more strongly than smaller restaurants. Branch-level comparisons and weighted aggregation should be reported together.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 114,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Preprocessing coverage is high: every raw review has a cleaned record and only nine are filtered. Burmese accounts for 73.1 percent of cleaned records, so multilingual modeling is necessary rather than optional. All records are marked as Unicode by the stored encoding field; this indicates the normalized state and does not establish how many reviews originally required Zawgyi conversion.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Preprocessing coverage is high: every raw review has a cleaned record and only nine are filtered. Burmese accounts for 73.1 percent of cleaned records, so multilingual modeling is necessary rather than optional. All records are marked as Unicode by the stored encoding field; this indicates the normalized state and does not establish how many reviews originally required Zawgyi conversion.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 115,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The strongest analytical signal is the negative imbalance in variety and availability, followed by price and value. Product quality is positive overall. However, these patterns are produced by model predictions rather than manual labels. A labeled evaluation set is required for per-aspect precision, recall, F1 score, confusion matrices, calibration, and subgroup analysis across Burmese, mixed, and English text.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The strongest analytical signal is the negative imbalance in variety and availability, followed by price and value. Product quality is positive overall. However, these patterns are produced by model predictions rather than manual labels. A labeled evaluation set is required for per-aspect precision, recall, F1 score, confusion matrices, calibration, and subgroup analysis across Burmese, mixed, and English text.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 116,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The mining outputs also require careful interpretation. Association rules identify co-occurrence, not causation. Branch clusters depend on the selected axes, scaling, sample size, and time window. Results should therefore be accompanied by observation counts, filters, algorithm settings, and review examples. The existing evidence drilldown and minimum-sample guards provide a suitable foundation for this practice.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The mining outputs also require careful interpretation. Association rules identify co-occurrence, not causation. Branch clusters depend on the selected axes, scaling, sample size, and time window. Results should therefore be accompanied by observation counts, filters, algorithm settings, and review examples. The existing evidence drilldown and minimum-sample guards provide a suitable foundation for this practice.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 117,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "Privacy and governance should be formalized before the dataset is exported or shared. Reviewer names or identifiers should be minimized or pseudonymized, raw text retention should have a documented purpose and period, and every analytical release should include collection dates, branch inclusion rules, cleaning version, model versions, thresholds, and a checksum.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Privacy and governance should be formalized before the dataset is exported or shared. Reviewer names or identifiers should be minimized or pseudonymized, raw text retention should have a documented purpose and period, and every analytical release should include collection dates, branch inclusion rules, cleaning version, model versions, thresholds, and a checksum.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 118,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "8 Conclusion",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "8 Conclusion",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 119,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The analyzed Foodpanda dataset contains 1,266 unique reviews from 15 branches over July 2025 to August 2026. All reviews have cleaned records and 1,257 proceed to ABSA, producing 1,248 aspect observations. Burmese is the dominant language. Product quality is the largest and most positive major aspect, while variety and availability has the strongest negative balance. Available star ratings are polarized but only 43.4 percent complete, and branch volumes are concentrated in several KFC locations.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The analyzed Foodpanda dataset contains 1,266 unique reviews from 15 branches over July 2025 to August 2026. All reviews have cleaned records and 1,257 proceed to ABSA, producing 1,248 aspect observations. Burmese is the dominant language. Product quality is the largest and most positive major aspect, while variety and availability has the strongest negative balance. Available star ratings are polarized but only 43.4 percent complete, and branch volumes are concentrated in several KFC locations.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 120,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The next step is to freeze a versioned, privacy-reviewed dataset extract and create a manually labeled evaluation subset. Model precision, recall, F1 score, and calibration should be reported before operational decisions rely on the sentiment distributions. Subsequent analysis should stratify by branch and time period, investigate the negative variety and availability signal through review evidence, and document collection cut-off dates so partial months are not misinterpreted.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The next step is to freeze a versioned, privacy-reviewed dataset extract and create a manually labeled evaluation subset. Model precision, recall, F1 score, and calibration should be reported before operational decisions rely on the sentiment distributions. Subsequent analysis should stratify by branch and time period, investigate the negative variety and availability signal through review evidence, and document collection cut-off dates so partial months are not misinterpreted.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 121,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "References",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "References",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 122,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "[1] fixaro-ez, Agentic Analytics Burmese Sentiment Platform, GitHub repository. https://github.com/fixaro-ez/Agentic-Analytics-Burmese-Sentiment-Platform",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "[1] fixaro-ez, Agentic Analytics Burmese Sentiment Platform, GitHub repository. https://github.com/fixaro-ez/Agentic-Analytics-Burmese-Sentiment-Platform",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 123,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "[2] A. Conneau et al., Unsupervised Cross-lingual Representation Learning at Scale, Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, 2020.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "[2] A. Conneau et al., Unsupervised Cross-lingual Representation Learning at Scale, Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, 2020.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 124,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "[3] R. Agrawal and R. Srikant, Fast Algorithms for Mining Association Rules, Proceedings of the 20th International Conference on Very Large Data Bases, 1994.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "[3] R. Agrawal and R. Srikant, Fast Algorithms for Mining Association Rules, Proceedings of the 20th International Conference on Very Large Data Bases, 1994.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 125,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "[4] J. MacQueen, Some Methods for Classification and Analysis of Multivariate Observations, Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability, 1967.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "[4] J. MacQueen, Some Methods for Classification and Analysis of Multivariate Observations, Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability, 1967.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 126,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "[5] Unicode Consortium, Unicode Standard Annex 15 Unicode Normalization Forms, current technical report.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "[5] Unicode Consortium, Unicode Standard Annex 15 Unicode Normalization Forms, current technical report.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 127,
+      "style": "Heading 1",
+      "alignment": "None",
+      "text": "Appendix A Recommended Further Analysis",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Appendix A Recommended Further Analysis",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": "Times New Roman",
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 128,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "The following analyses would extend the present descriptive profile after a privacy-reviewed export and labeled evaluation set are prepared.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "The following analyses would extend the present descriptive profile after a privacy-reviewed export and labeled evaluation set are prepared.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    },
+    {
+      "index": 129,
+      "style": "Normal",
+      "alignment": "None",
+      "text": "",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": []
+    },
+    {
+      "index": 130,
+      "style": "Caption",
+      "alignment": "None",
+      "text": "Table A1: Minimum profile for a reproducible dataset analysis.",
+      "drawings": 0,
+      "picts": 0,
+      "maths": 0,
+      "rel_ids": [],
+      "runs": [
+        {
+          "text": "Table A1: Minimum profile for a reproducible dataset analysis.",
+          "bold": null,
+          "italic": null,
+          "size_pt": null,
+          "font": null,
+          "drawings": 0
+        }
+      ]
+    }
+  ],
+  "tables": [
+    [
+      [
+        "No.",
+        "Student ID",
+        "Name"
+      ],
+      [
+        "1",
+        "Not provided",
+        "Not provided"
+      ]
+    ],
+    [
+      [
+        "Equations used in dataset analysis",
+        "Equations used in dataset analysis"
+      ],
+      [
+        "Net sentiment for aspect a:",
+        ""
+      ],
+      [
+        "Association-rule support:",
+        ""
+      ],
+      [
+        "Association-rule confidence:",
+        ""
+      ],
+      [
+        "Association-rule lift:",
+        ""
+      ],
+      [
+        "Min-max normalization:",
+        ""
+      ],
+      [
+        "K-means objective:",
+        ""
+      ]
+    ],
+    [
+      [
+        "Rule",
+        "Definition",
+        "Reason for use"
+      ],
+      [
+        "Scrape limit",
+        "1 to 500 reviews per branch request",
+        "Controls workload while allowing useful branch samples"
+      ],
+      [
+        "Stable identity",
+        "Canonical Foodpanda vendor code",
+        "Display names can change and are not reliable keys"
+      ],
+      [
+        "Fallback review key",
+        "SHA-256 of branch, author, date, and text",
+        "Deduplicates reviews without a platform identifier"
+      ],
+      [
+        "Cleaning inclusion",
+        "At least three characters and alphabetic content",
+        "Removes empty and non-informative records"
+      ],
+      [
+        "Aspect threshold",
+        "Sigmoid probability at least 0.50",
+        "Supports multi-label classification with a standard decision boundary"
+      ],
+      [
+        "Branch evidence",
+        "At least 10 distinct reviews",
+        "Avoids ranking branches from very small samples"
+      ],
+      [
+        "Brand evidence",
+        "At least 30 distinct reviews",
+        "Aggregated brand claims require broader evidence"
+      ],
+      [
+        "Aspect gap",
+        "At least five observations in both cells and absolute net difference at least 0.10",
+        "Requires both minimum volume and a practically visible effect"
+      ],
+      [
+        "Association rules",
+        "Support at least 0.05 and confidence at least 0.20; 10 transactions for sufficiency",
+        "Filters rare or weak co-occurrences in exploratory analysis"
+      ],
+      [
+        "Clustering",
+        "k from 2 to 6 after min-max normalization",
+        "Keeps segments interpretable and metrics comparable"
+      ]
+    ],
+    [
+      [
+        "Collection",
+        "Grain",
+        "Representative attributes",
+        "Purpose"
+      ],
+      [
+        "contents",
+        "One branch metadata record",
+        "vendor_code, canonical_url, display_name, overall_rating, diagnostics, timestamps",
+        "Raw Foodpanda restaurant metadata"
+      ],
+      [
+        "feedbacks",
+        "One raw review",
+        "feedback_id, vendor_code, author, timestamp, rating, raw_text",
+        "Immutable acquisition evidence"
+      ],
+      [
+        "cleaned_feedbacks",
+        "One normalized review",
+        "cleaned_text, language, cleaning_status, source_fingerprint",
+        "Quality-controlled analysis input"
+      ],
+      [
+        "absa_processed_feedbacks",
+        "One review with zero or more aspect labels",
+        "aspect_sentiments, processing_fingerprint, pipeline_version",
+        "Model output before relational export"
+      ]
+    ],
+    [
+      [
+        "Object",
+        "Analytical role",
+        "Important constraint"
+      ],
+      [
+        "dim_entities",
+        "Foodpanda branch dimension",
+        "Unique platform and vendor-code key"
+      ],
+      [
+        "dim_brands",
+        "Shared brand reference",
+        "Case-insensitive unique brand name"
+      ],
+      [
+        "bridge_brand_branches",
+        "Manual branch-to-brand membership",
+        "At most one brand per branch"
+      ],
+      [
+        "fact_review_absa_results",
+        "Review-aspect-sentiment observations",
+        "Controlled aspect, sentiment, confidence, and stable entity foreign key"
+      ],
+      [
+        "etl_runs",
+        "Pipeline audit events",
+        "Status, counts, timing, and error metadata"
+      ],
+      [
+        "scrape_runs",
+        "Owner-scoped manual collection history",
+        "Authenticated ownership and progress state"
+      ]
+    ],
+    [
+      [
+        "Measure",
+        "Result",
+        "Interpretation"
+      ],
+      [
+        "Raw reviews",
+        "1,266",
+        "Complete analysis population"
+      ],
+      [
+        "Branches",
+        "15",
+        "Unequal review volume across branches"
+      ],
+      [
+        "Unique review IDs",
+        "1,266",
+        "No duplicate non-empty identifiers detected"
+      ],
+      [
+        "Cleaned records",
+        "1,266",
+        "100 percent raw-to-cleaned coverage"
+      ],
+      [
+        "Accepted after cleaning",
+        "1,257",
+        "99.3 percent retained; nine filtered"
+      ],
+      [
+        "Detected language",
+        "925 Burmese; 288 English; 44 mixed; 9 empty or unknown",
+        "Burmese represents 73.1 percent"
+      ],
+      [
+        "Raw text length",
+        "Median 43; 90th percentile 119; maximum 200 characters",
+        "Short-review dataset"
+      ],
+      [
+        "ABSA observations",
+        "1,248",
+        "Across five controlled aspects"
+      ],
+      [
+        "Aspects per processed review",
+        "127 zero; 1,014 one; 114 two; 2 three",
+        "Most reviews express one detected aspect"
+      ]
+    ],
+    [
+      [
+        "Profile area",
+        "Required measures"
+      ],
+      [
+        "Coverage",
+        "Collection period, branches, mapped brands, distinct reviews, reviews per branch"
+      ],
+      [
+        "Completeness",
+        "Missing timestamps, ratings, raw text, vendor codes, and mappings"
+      ],
+      [
+        "Text quality",
+        "Language mix, Zawgyi conversion rate, filtered rate, length percentiles, duplicate rate"
+      ],
+      [
+        "ABSA output",
+        "No-aspect rate, aspects per review, aspect and sentiment balance, confidence distribution"
+      ],
+      [
+        "Validation",
+        "Per-aspect precision, recall, F1, confusion matrices, calibration, inter-annotator agreement"
+      ],
+      [
+        "Mining",
+        "Support, confidence, lift, sample examples, cluster size, centroid profile, stability across seeds and windows"
+      ]
+    ]
+  ]
+}

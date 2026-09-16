@@ -1,0 +1,14 @@
+IMAGE KINDS
+- inline: 3
+- anchor: 2
+
+ROWS (part | kind | size | target)
+- word/document.xml | inline | 1.62 x 1.44 | media/image1.png
+- word/document.xml | inline | 3.36 x 2.09 | media/image2.png
+- word/document.xml | inline | 4.16 x 3.14 | media/image5.emf
+- word/document.xml | anchor | 6.26 x 1.54 | 
+- word/header1.xml | anchor | (unknown) | 
+
+WARNING
+- Floating/anchored images detected (wp:anchor). These are the most common Word-vs-LO mismatch.
+  Strongly recommend: render to PNG and check placement on every affected page.
