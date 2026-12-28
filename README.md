@@ -7,15 +7,7 @@ branch benchmarking.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  F["Foodpanda API + browser fallback"] --> M["MongoDB"]
-  M --> C["Burmese review cleaning"]
-  C --> A["Aspect + sentiment models"]
-  A --> P["PostgreSQL review warehouse"]
-  P --> B["Authenticated FastAPI"]
-  B --> N["Next.js dashboard"]
-```
+![Foodpanda review pipeline and dashboard architecture](docs/architecture.png)
 
 Each restaurant listing is a branch identified by its stable vendor code.
 Display names may change. Brands and branch membership are maintained manually
